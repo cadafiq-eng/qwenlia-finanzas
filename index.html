@@ -231,6 +231,12 @@
             <button onclick="document.getElementById('search-box').value=''; currentPage=1; renderLedger();"
                 style="padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:#888; cursor:pointer; font-size:0.8rem;">✕ Limpiar</button>
         </div>
+        <div class="month-tabs" id="tipo-tabs">
+            <button class="month-tab" id="tipo-todos" onclick="setTipoFiltro('todos')">Todos</button>
+            <button class="month-tab" id="tipo-ingresos" onclick="setTipoFiltro('ingresos')">Ingresos</button>
+            <button class="month-tab" id="tipo-egresos" onclick="setTipoFiltro('egresos')">Egresos</button>
+        </div>
+        <div id="tipo-count" style="font-size:0.8rem; color:#888; margin-bottom:6px;"></div>
         <div class="month-tabs" id="month-tabs"></div>
         <div class="table-wrap">
             <table>
@@ -401,6 +407,7 @@
     let currentUser = null;
     let activeMonth = null;
     let currentPage = 1;
+    let tipoFiltro = ['todos','ingresos','egresos'].includes(localStorage.getItem('qwenlia_tipoFiltro')) ? localStorage.getItem('qwenlia_tipoFiltro') : 'todos';
     const PAGE_SIZE = 25;
 
     // Cambiar contraseña desde dentro de la app
@@ -694,6 +701,16 @@
 
     const MONTH_NAMES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 
+    // Filtro Ingresos / Egresos: solo cambia la lista visible; el saldo total y los KPI no se filtran.
+    // Se conserva al cambiar de mes, de subcuenta y al recargar (localStorage).
+    window.setTipoFiltro = function(t) {
+        if (!['todos','ingresos','egresos'].includes(t)) t = 'todos';
+        tipoFiltro = t;
+        localStorage.setItem('qwenlia_tipoFiltro', t);
+        currentPage = 1;
+        renderLedger();
+    }
+
     function renderLedger() {
         document.getElementById('summary-view').style.display = 'block';
         document.getElementById('table-section').style.display = 'block';
@@ -740,8 +757,15 @@
                 String(m.importe).includes(searchQ)
             );
         }
+        const totalAntesTipo = movs.length;
+        // Filtro Ingresos / Egresos (Deposito = ingreso, Retiro = egreso): solo lista visible
+        if (tipoFiltro === 'ingresos') movs = movs.filter(m => Number(m.importe) > 0);
+        else if (tipoFiltro === 'egresos') movs = movs.filter(m => Number(m.importe) < 0);
         movs.sort((a, b) => sortDesc ? new Date(b.fecha) - new Date(a.fecha) : new Date(a.fecha) - new Date(b.fecha));
         const total = movs.length;
+        ['todos','ingresos','egresos'].forEach(t => { const b = document.getElementById('tipo-' + t); if (b) b.classList.toggle('active', tipoFiltro === t); });
+        const countEl = document.getElementById('tipo-count');
+        if (countEl) countEl.textContent = tipoFiltro === 'todos' ? `${total} movimientos` : `${total} ${tipoFiltro === 'ingresos' ? 'ingresos' : 'egresos'} de ${totalAntesTipo} en esta vista`;
         const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
         if (currentPage > totalPages) currentPage = totalPages;
         const start = (currentPage - 1) * PAGE_SIZE;
@@ -768,6 +792,8 @@
             let base = [...db[active].movimientos];
             if (activeSub) base = base.filter(m => m.subcuenta === activeSub);
             if (activeMonth) base = base.filter(m => m.fecha && m.fecha.startsWith(activeMonth));
+            if (tipoFiltro === 'ingresos') base = base.filter(m => Number(m.importe) > 0);
+            else if (tipoFiltro === 'egresos') base = base.filter(m => Number(m.importe) < 0);
             currentPage = Math.max(1, Math.ceil(base.length / PAGE_SIZE));
         } else { currentPage = target; }
         renderLedger(); document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
