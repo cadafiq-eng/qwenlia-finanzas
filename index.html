@@ -221,6 +221,7 @@
         </label>
         <button class="btn btn-export" id="btn-export" style="display:none;" onclick="exportToExcel()" title="Exportar movimientos en CSV">📄 CSV</button>
         <button class="btn btn-export" id="btn-respaldo" style="display:none; background:#16a085;" onclick="exportRespaldo()" title="Descargar respaldo en Excel con formato, saldo acumulado y totales">💾 Respaldo</button>
+        <button class="btn btn-export" id="btn-respaldo-global" style="background:#16a085;" onclick="exportRespaldoGlobal()" title="Descargar respaldo global en Excel: todas las categorías, una hoja por categoría y subcuenta">💾 Respaldo global</button>
     </div>
 
     <div id="table-section" style="display:none">
@@ -370,6 +371,7 @@
             <ul>
                 <li>Los datos se guardan en la nube (Supabase) en tiempo real</li>
                 <li>Usa <strong>💾 Respaldo</strong> para descargar un Excel (.xlsx) con saldo acumulado y totales; si no hay subcuenta seleccionada, incluye una hoja por subcuenta</li>
+                <li>Usa <strong>💾 Respaldo global</strong> para descargar un solo Excel con todas las categorías, una hoja por cada categoría y subcuenta</li>
                 <li>Las filas en amarillo son posibles duplicados (misma fecha, concepto e importe)</li>
                 <li><strong>📄 CSV</strong> exporta los movimientos en texto plano</li>
                 <li>El archivo descargado es compatible con Excel y Google Sheets</li>
@@ -1000,14 +1002,17 @@
 
     // === RESPALDO EXCEL (.xlsx con formato y fórmulas) ===
     // Construye un libro con una hoja por subcuenta. Función pura: recibe ExcelJS y los datos.
-    function buildRespaldoWorkbook(ExcelJS, categoria, subcuentas, movsPorSub, fechaExport) {
-        const wb = new ExcelJS.Workbook();
+    function buildRespaldoWorkbook(ExcelJS, categoria, subcuentas, movsPorSub, fechaExport, opts = {}) {
+        // opts opcional (solo lo usa el Respaldo global): { wb, usados, prefijo } para
+        // agregar las hojas de varias categorías a UN solo libro, con nombres de hoja
+        // "Categoría - Subcuenta" sin duplicados entre categorías.
+        const wb = opts.wb || new ExcelJS.Workbook();
         wb.creator = 'QwenLIA Finanzas';
         const F = (o = {}) => ({ name: 'Arial', size: 10, ...o });
         const money = '$#,##0.00;($#,##0.00);-';
         const thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
         const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } });
-        const usados = new Set();
+        const usados = opts.usados || new Set();
         const sheetName = s => {
             let n = (s || 'Sin subcuenta').replace(/[\[\]:*?\/\\]/g, '-').substring(0, 31) || 'Hoja';
             let base = n, i = 2;
@@ -1023,7 +1028,7 @@
                 .filter(m => m.fecha && Number(m.importe) !== 0)
                 .map((m, i) => ({ ...m, _i: i }))
                 .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a._i - b._i));
-            const ws = wb.addWorksheet(sheetName(sub), { views: [{ state: 'frozen', ySplit: 4 }] });
+            const ws = wb.addWorksheet(sheetName(opts.prefijo ? opts.prefijo(categoria, sub) : sub), { views: [{ state: 'frozen', ySplit: 4 }] });
             ws.columns = [{ width: 12 }, { width: 40 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 17 }];
             ws.getCell('A1').value = `QwenLIA Finanzas · Categoría ${categoria} · Subcuenta ${sub || 'Sin subcuenta'}`;
             ws.getCell('A1').font = F({ bold: true, size: 13 });
@@ -1124,6 +1129,50 @@
         }
     }
 
+    window.exportRespaldoGlobal = async function() {
+        // Respaldo global: UN solo Excel con todas las categorías, una hoja por
+        // cada par categoría/subcuenta. No depende de `active` ni de `activeSub`.
+        const categorias = Object.keys(db || {});
+        const porCat = {};
+        let hayMovs = false;
+        categorias.forEach(cat => {
+            const movs = (db[cat] && db[cat].movimientos) || [];
+            const subs = [...new Set(movs.map(m => m.subcuenta || ''))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+            const porSub = {};
+            subs.forEach(s => porSub[s] = movs.filter(m => (m.subcuenta || '') === s));
+            if (subs.some(s => porSub[s].some(m => Number(m.importe) !== 0))) hayMovs = true;
+            porCat[cat] = { subs, porSub };
+        });
+        if (!hayMovs) return alert('No hay movimientos para exportar');
+        const btn = document.getElementById('btn-respaldo-global');
+        const txt = btn ? btn.textContent : '';
+        if (btn) { btn.textContent = '⏳ Generando…'; btn.disabled = true; }
+        try {
+            const ExcelJS = await loadExcelJS();
+            const hoy = new Date(); const p = n => String(n).padStart(2, '0');
+            const fecha = `${hoy.getFullYear()}-${p(hoy.getMonth() + 1)}-${p(hoy.getDate())}`;
+            const wb = new ExcelJS.Workbook();
+            wb.creator = 'QwenLIA Finanzas';
+            const usados = new Set();
+            categorias.forEach(cat => {
+                buildRespaldoWorkbook(ExcelJS, cat, porCat[cat].subs, porCat[cat].porSub, fecha, {
+                    wb, usados,
+                    prefijo: (c, s) => `${c} - ${s || 'Sin subcuenta'}`
+                });
+            });
+            const buf = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `QwenLIA_GLOBAL_respaldo_${fecha}.xlsx`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+        } catch (e) {
+            alert('⚠️ ' + (e.message || e));
+        } finally {
+            if (btn) { btn.textContent = txt; btn.disabled = false; }
+        }
+    };
     // === EXPORT ===
     window.exportToExcel = function() {
         if (!active || !db[active]) return alert("Selecciona una cuenta primero");
