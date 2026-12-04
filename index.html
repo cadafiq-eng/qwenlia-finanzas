@@ -123,7 +123,8 @@
         .help-section p { font-size: 0.83rem; line-height: 1.6; color: #888; }
         code { background: var(--line); padding: 1px 5px; border-radius: 3px; font-size: 0.8rem; }
         .help-version { font-size: 0.72rem; color: #888; margin-bottom: 18px; }
-    </style>
+    dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--card);color:var(--text)}dialog::backdrop{background:#0009}.dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}#safety-body{max-height:58vh;overflow:auto}#safety-body input{color:var(--text)}.preview-stats{display:flex;gap:20px;padding:15px}.preview-stats strong{display:block;font-size:1.4rem}.btn.primary{background:var(--green);color:#fff}.btn.danger{background:#a52222;color:white}#sync-status,#operation-status{margin:12px 0;overflow-wrap:anywhere}.source-name{overflow-wrap:anywhere}.check-row{display:block;margin:15px 0}.check-row input{width:auto} .preview-accounts p{margin:10px 0}
+</style>
 </head>
 <body class="dark">
 
@@ -180,6 +181,8 @@
         </div>
     </div>
 
+    <div role="status" id="sync-status"></div><div role="status" id="operation-status"></div>
+    <button class="btn" onclick="retrySync()">Reintentar sincronización</button>
     <div class="account-bar" id="account-bar"></div>
 
     <div class="sub-selector-row" id="sub-selector-row" style="display:none">
@@ -201,7 +204,7 @@
     </div>
 
     <div class="summary" id="summary-view" style="display:none">
-        <small style="color:#888;" id="saldo-label">SALDO TOTAL EN CUENTA</small><br>
+        <p style="color:var(--text);font-size:.8rem">Saldo registrado completo: incluye fechas futuras. Los filtros de mes, búsqueda e ingresos/egresos cambian la lista, no estos saldos.</p><small style="color:#888;" id="saldo-label">SALDO TOTAL EN CUENTA</small><br>
         <span id="saldo-total" style="font-size:2rem; font-weight:bold;">$0.00</span>
         <div class="kpi-grid">
             <div><small>INGRESOS</small><br><span id="kpi-ing" class="kpi-val" style="color:var(--green)">$0</span></div>
@@ -224,12 +227,17 @@
         <button class="btn btn-export" id="btn-respaldo-global" style="background:#16a085;" onclick="exportRespaldoGlobal()" title="Descargar respaldo global en Excel: todas las categorías, una hoja por categoría y subcuenta">💾 Respaldo global</button>
     </div>
 
+    <div class="form-box">
+        <button class="btn btn-export" onclick="downloadSafeBackup()">Respaldo completo JSON</button>
+        <label class="btn btn-import">Recuperar respaldo <input type="file" id="import-backup" accept=".json,.xlsx" style="display:none" onchange="importBackupFile(event)"></label>
+        <button class="btn" onclick="showRecovery()">Copias de recuperación</button>
+    </div>
     <div id="table-section" style="display:none">
         <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
             <input type="text" id="search-box" placeholder="🔍 Buscar en movimientos…"
                 style="flex:1; min-width:180px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); font-size:0.85rem;"
-                oninput="currentPage=1; renderLedger()">
-            <button onclick="document.getElementById('search-box').value=''; currentPage=1; renderLedger();"
+                oninput="resetSearch()">
+            <button onclick="clearSearch()"
                 style="padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:#888; cursor:pointer; font-size:0.8rem;">✕ Limpiar</button>
         </div>
         <div class="month-tabs" id="tipo-tabs">
@@ -389,7 +397,335 @@
     </div>
 </div>
 
+<dialog id="safety-dialog" aria-labelledby="safety-title">
+    <h2 id="safety-title"></h2><div id="safety-body"></div>
+    <div class="dialog-actions"><button class="btn" id="safety-cancel" autofocus>Cancelar</button><button class="btn primary" id="safety-confirm"></button></div>
+</dialog>
+<script>!function(r,t){"object"==typeof exports&&"undefined"!=typeof module?module.exports=t():"function"==typeof define&&define.amd?define(t):(r="undefined"!=typeof globalThis?globalThis:r||self).readXlsxFile=t()}(this,(function(){"use strict";function r(t){return r="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},r(t)}function t(t){var e=String.fromCharCode,n=Object.prototype.hasOwnProperty,o=/&#(\d+);|&#x([0-9a-f]+);|&(\w+);/gi,i={amp:"&",apos:"'",gt:">",lt:"<",quot:'"'};function u(r,t,o,u){return u?n.call(i,u)?i[u]:"&"+u+";":e(t||parseInt(o,16))}function a(r){return r.length>3&&-1!==r.indexOf("&")?r.replace(o,u):r}Object.keys(i).forEach((function(r){i[r.toUpperCase()]=i[r]}));var f="non-whitespace outside of root node";function c(r){return new Error(r)}function l(r){return{get:r,enumerable:!0}}function s(r){var t,e={};for(t in r)e[t]=r[t];return e}var p=Symbol("nameCache");function b(r){return r+"$uri"}function y(){return{line:0,column:0}}function d(r){throw r}return new function t(e){if(!this)return new t(e);var n,o,i,u,m,v,h,g,w,O,S,x,j=e&&e.proxy,P=d,E=y,I=!1,A=!1,N="",k=!1,T=!1,_=null,C=!1;function D(r){r instanceof Error||(r=c(r)),_=r,P(r,E)}function R(r){m&&(r instanceof Error||(r=c(r)),m(r,E))}function F(){w=T?[]:null,O=T?function(r){var t,e,n={};for(t in r)n[e=r[t]]=e,n[b(e)]=t;return n}(x):null,S=[],E=y,C=!1,_=null,A=!1,N=""}function L(r){var t,e,c,y,d,m,P,I,N,_,F,L=arguments.length>1&&void 0!==arguments[1]&&arguments[1],U=null,M=null,V=0,X=!1,B=!1,q=0,$=0,z="",G=0;function W(r,t){var e=r.indexOf(":");if(-1===e)return r;var n=O[r.substring(0,e)];return n?t===n?r.substr(e+1):n+r.substr(e):(R("missing namespace for prefix <"+r.substring(0,e)+">"),null)}function Y(){if(null!==F)return F;var r,t,e,n,o,i,u,f,c,l,p=T&&O.xmlns,y=T&&k?[]:null,d=G,m=z,v=m.length,h={},g=new Set;r:for(;d<v;d++)if(f=!1,!(32===(c=m.charCodeAt(d))||c<14&&c>8)){for((c<65||c>122||c>90&&c<97)&&95!==c&&58!==c&&(R("illegal first char attribute name"),f=!0),l=d+1;l<v;l++)if(!((c=m.charCodeAt(l))>96&&c<123||c>64&&c<91||c>47&&c<59||46===c||45===c||95===c)){if(32===c||c<14&&c>8){R("missing attribute value"),d=l;continue r}if(61===c)break;R("illegal attribute name char"),f=!0}if("xmlns:xmlns"===(u=m.substring(d,l))&&(R("illegal declaration of xmlns"),f=!0),34===(c=m.charCodeAt(l+1)))-1===(l=m.indexOf('"',d=l+2))&&-1!==(l=m.indexOf("'",d))&&(R("attribute value quote missmatch"),f=!0);else if(39===c)-1===(l=m.indexOf("'",d=l+2))&&-1!==(l=m.indexOf('"',d))&&(R("attribute value quote missmatch"),f=!0);else for(R("missing attribute value quotes"),f=!0,l+=1;l<v&&!(32===(c=m.charCodeAt(l+1))||c<14&&c>8);l++);for(-1===l&&(R("missing closing quotes"),l=v,f=!0),f||(o=m.substring(d,l)),d=l;l+1<v&&!(32===(c=m.charCodeAt(l+1))||c<14&&c>8);l++)d===l&&(R("illegal character after attribute end"),f=!0);if(d=l+1,!f)if(g.has(u))R("attribute <"+u+"> already defined");else if(g.add(u),T)if(k){if(null!==(n="xmlns"===u?"xmlns":120===u.charCodeAt(0)&&"xmlns:"===u.substr(0,6)?u.substr(6):null)){if(r=a(o),t=b(n),!(i=x[r])){if("xmlns"===n||t in O&&O[t]!==r)do{i="ns"+V++}while(void 0!==O[i]);else i=n;x[r]=i}O[n]!==i&&(e||(O=s(O),e=!0),O[n]=i,"xmlns"===n&&(O[b(i)]=r,p=i),O[t]=r),h[u]=o;continue}y.push(u,o)}else null!==(u=W(u,p))&&(h[u]=o);else h[u]=o}if(k)for(d=0,v=y.length;d<v;d++)u=W(y[d++],p),o=y[d],null!==u&&(h[u]=o);return F=h}for(E=function(){for(var t,e,n=/(\r\n|\r|\n)/g,o=0,i=0,u=0,a=$;q>=u&&(t=n.exec(r))&&!((a=t[0].length+t.index)>q);)o+=1,u=a;return-1==q?(i=a,e=r.substring($)):0===$?e=r.substring($,q):(i=q-u,e=-1==$?r.substring(q):r.substring(q,$+1)),{data:e,line:o,column:i}},j&&(_=Object.create({},{name:l((function(){return I})),originalName:l((function(){return N})),attrs:l(Y),ns:l((function(){return O}))}));-1!==$;){if(-1===(q=60===r.charCodeAt($)?$:r.indexOf("<",$)))return L?r.substring($):S.length?D("unexpected end of file"):A?void($<r.length&&r.substring($).trim()&&R(f)):D("missing start tag");if(A||(A=!0),$!==q)if(S.length){if(n&&(n(r.substring($,q),a,E),C))return}else if(r.substring($,q).trim()&&(R(f),C))return;if(33===(d=r.charCodeAt(q+1))){if(91===(y=r.charCodeAt(q+2))&&"CDATA["===r.substr(q+3,6)){if(-1===($=r.indexOf("]]>",q)))return L?r.substring(q):D("unclosed cdata");if(u&&(u(r.substring(q+9,$),E),C))return;$+=3;continue}if(45===y&&45===r.charCodeAt(q+3)){if(-1===($=r.indexOf("--\x3e",q)))return L?r.substring(q):D("unclosed comment");if(v&&(v(r.substring(q+4,$),a,E),C))return;$+=3;continue}}if(63!==d){for(e=q+1;;e++){if(m=r.charCodeAt(e),isNaN(m))return L?r.substring(q):($=-1,D("unclosed tag"));if(34===m)e=-1!==(y=r.indexOf('"',e+1))?y:e;else if(39===m)e=-1!==(y=r.indexOf("'",e+1))?y:e;else if(62===m){$=e;break}}if(33!==d){if(F={},47===d){if(X=!1,B=!0,!S.length)return D("missing open tag");if(e=I=S.pop(),y=q+2+e.length,r.substring(q+2,y)!==e)return D("closing tag mismatch");for(;y<$;y++)if(!(32===(d=r.charCodeAt(y))||d>8&&d<14))return D("close tag")}else{if(47===r.charCodeAt($-1)?(e=I=r.substring(q+1,$-1),X=!0,B=!0):(e=I=r.substring(q+1,$),X=!0,B=!1),!(d>96&&d<123||d>64&&d<91||95===d||58===d))return D("illegal first char nodeName");for(y=1,c=e.length;y<c;y++)if(!((d=e.charCodeAt(y))>96&&d<123||d>64&&d<91||d>47&&d<59||45===d||95===d||46==d)){if(32===d||d<14&&d>8){I=e.substring(0,y),F=null;break}return D("invalid nodeName")}B||S.push(I)}if(T){t=O,X&&(B||w.push(t),null===F&&(k=-1!==e.indexOf("xmlns",y))&&(G=y,z=e,Y(),k=!1)),N=I,M!==O&&(void 0===(U=O[p])&&(U=O[p]={}),M=O);var H=U[I];if(void 0!==H)I=H;else{if(-1!==(d=I.indexOf(":"))){if(!(P=O[I.substring(0,d)]))return D("missing namespace on <"+N+">");I=I.substr(d+1)}else P=O.xmlns;P&&(I=P+":"+I),U[N]=I}}if(X&&(G=y,z=e,o&&(j?o(_,a,B,E):o(I,Y,a,B,E),C)))return;if(B){if(i&&(i(j?_:I,a,X,E),C))return;T&&(O=X?t:w.pop())}$+=1}else{if(g&&(g(r.substring(q,$+1),a,E),C))return;$+=1}}else{if(-1===($=r.indexOf("?>",q)))return L?r.substring(q):D("unclosed question");if(h&&(h(r.substring(q,$+2),E),C))return;$+=2}}}this.on=function(r,t){if("function"!=typeof t)throw c("required args <name, cb>");switch(r){case"openTag":o=t;break;case"text":n=t;break;case"closeTag":i=t;break;case"error":P=t;break;case"warn":m=t;break;case"cdata":u=t;break;case"attention":g=t;break;case"question":h=t;break;case"comment":v=t;break;default:throw c("unsupported event: "+r)}return this},this.ns=function(t){if(void 0===t&&(t={}),"object"!==r(t))throw c("required args <nsMap={}>");var e,n={};for(e in t)n[e]=t[e];return T=!0,x=n,this},this.parse=function(r){if("string"!=typeof r)throw c("required args <xml=string>");if(I)throw c("parse during stream; call end() first");return F(),L(r),E=y,C=!1,_},this.write=function(r){if("string"!=typeof r)throw c("required args <xml=string>");return I||(F(),I=!0),_||(N=L(N+r,!0)||""),this},this.end=function(){return I||F(),I=!1,_||L(N),N="",E=y,C=!1,_},this.stop=function(){C=!0}}(t)}function e(r,t){for(var e=0;e<r.length;){if(":"===r[e]&&(!t||5!==e||"xmlns"!==r.slice(0,5)))return r.slice(e+1);e++}return r}function n(r){return n="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},n(r)}function o(r,t){for(var e=0;e<t.length;e++){var o=t[e];o.enumerable=o.enumerable||!1,o.configurable=!0,"value"in o&&(o.writable=!0),Object.defineProperty(r,(i=o.key,u=void 0,u=function(r,t){if("object"!==n(r)||null===r)return r;var e=r[Symbol.toPrimitive];if(void 0!==e){var o=e.call(r,t||"default");if("object"!==n(o))return o;throw new TypeError("@@toPrimitive must return a primitive value.")}return("string"===t?String:Number)(r)}(i,"string"),"symbol"===n(u)?u:String(u)),o)}var i,u}function i(r){var t=f();return function(){var e,o=l(r);if(t){var i=l(this).constructor;e=Reflect.construct(o,arguments,i)}else e=o.apply(this,arguments);return function(r,t){if(t&&("object"===n(t)||"function"==typeof t))return t;if(void 0!==t)throw new TypeError("Derived constructors may only return object or undefined");return function(r){if(void 0===r)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return r}(r)}(this,e)}}function u(r){var t="function"==typeof Map?new Map:void 0;return u=function(r){if(null===r||(e=r,-1===Function.toString.call(e).indexOf("[native code]")))return r;var e;if("function"!=typeof r)throw new TypeError("Super expression must either be null or a function");if(void 0!==t){if(t.has(r))return t.get(r);t.set(r,n)}function n(){return a(r,arguments,l(this).constructor)}return n.prototype=Object.create(r.prototype,{constructor:{value:n,enumerable:!1,writable:!0,configurable:!0}}),c(n,r)},u(r)}function a(r,t,e){return a=f()?Reflect.construct.bind():function(r,t,e){var n=[null];n.push.apply(n,t);var o=new(Function.bind.apply(r,n));return e&&c(o,e.prototype),o},a.apply(null,arguments)}function f(){if("undefined"==typeof Reflect||!Reflect.construct)return!1;if(Reflect.construct.sham)return!1;if("function"==typeof Proxy)return!0;try{return Boolean.prototype.valueOf.call(Reflect.construct(Boolean,[],(function(){}))),!0}catch(r){return!1}}function c(r,t){return c=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(r,t){return r.__proto__=t,r},c(r,t)}function l(r){return l=Object.setPrototypeOf?Object.getPrototypeOf.bind():function(r){return r.__proto__||Object.getPrototypeOf(r)},l(r)}var s=function(r){!function(r,t){if("function"!=typeof t&&null!==t)throw new TypeError("Super expression must either be null or a function");r.prototype=Object.create(t&&t.prototype,{constructor:{value:r,writable:!0,configurable:!0}}),Object.defineProperty(r,"prototype",{writable:!1}),t&&c(r,t)}(a,r);var t,e,n,u=i(a);function a(r){var t;return function(r,t){if(!(r instanceof t))throw new TypeError("Cannot call a class as a function")}(this,a),(t=u.call(this,r)).name="InvalidSpreadsheetError",t}return t=a,e&&o(t.prototype,e),n&&o(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}(u(Error));function p(r,n,o,i,u,a){var f=function(r,n,o,i){var u,a=!1,f=function(){if(a)throw new Error("Errored")},c=new t;return{promise:new Promise((function(t,f){u=t,c.on("error",(function(r){throw a=!0,r})),c.on("text",(function(t,e){i&&i(e(t),r)})),c.on("openTag",(function(t,o,i,u,a){if(n){var f=o();for(var c in f)f[e(c,!0)]=i(f[c]);n(e(t),f,r)}})),c.on("closeTag",(function(t){o&&o(e(t),r)}))})),write:function(r){f(),c.write(r)},end:function(){f(),c.end(),u()}}}(n,o,i,u);return a?function(r,t,e,n){var o=7,i=65536,u=function(){var n=Date.now();if(t.length>i){r.write(t.slice(0,i)),e&&e(!1),t=t.slice(i);var u=Date.now()-n;return u<.5*o?i*=2:u>o&&(i/=2),!0}return r.write(t),r.end(),e&&e(!0),!1};!function r(){u()&&(n?"undefined"!=typeof setImmediate?setImmediate(r):setTimeout(r,0):r())}()}(f,r,a):(f.write(r),f.end()),f.promise.then((function(r){return r}),(function(r){var t=new s(r.message);throw t.stack=r.stack,t.cause=r,t}))}var b={},y=Uint8Array,d=Uint16Array,m=Int32Array,v=new y([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),h=new y([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),g=new y([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),w=function(r,t){for(var e=new d(31),n=0;n<31;++n)e[n]=t+=1<<r[n-1];var o=new m(e[30]);for(n=1;n<30;++n)for(var i=e[n];i<e[n+1];++i)o[i]=i-e[n]<<5|n;return{b:e,r:o}},O=w(v,2),S=O.b,x=O.r;S[28]=258,x[258]=28;for(var j=w(h,0).b,P=new d(32768),E=0;E<32768;++E){var I=(43690&E)>>1|(21845&E)<<1;I=(61680&(I=(52428&I)>>2|(13107&I)<<2))>>4|(3855&I)<<4,P[E]=((65280&I)>>8|(255&I)<<8)>>1}var A=function(r,t,e){for(var n=r.length,o=0,i=new d(t);o<n;++o)r[o]&&++i[r[o]-1];var u,a=new d(t);for(o=1;o<t;++o)a[o]=a[o-1]+i[o-1]<<1;if(e){u=new d(1<<t);var f=15-t;for(o=0;o<n;++o)if(r[o])for(var c=o<<4|r[o],l=t-r[o],s=a[r[o]-1]++<<l,p=s|(1<<l)-1;s<=p;++s)u[P[s]>>f]=c}else for(u=new d(n),o=0;o<n;++o)r[o]&&(u[o]=P[a[r[o]-1]++]>>15-r[o]);return u},N=new y(288);for(E=0;E<144;++E)N[E]=8;for(E=144;E<256;++E)N[E]=9;for(E=256;E<280;++E)N[E]=7;for(E=280;E<288;++E)N[E]=8;var k=new y(32);for(E=0;E<32;++E)k[E]=5;var T=A(N,9,1),_=A(k,5,1),C=function(r){for(var t=r[0],e=1;e<r.length;++e)r[e]>t&&(t=r[e]);return t},D=function(r,t,e){var n=t/8|0;return(r[n]|r[n+1]<<8)>>(7&t)&e},R=function(r,t){var e=t/8|0;return(r[e]|r[e+1]<<8|r[e+2]<<16)>>(7&t)},F=function(r){return(r+7)/8|0},L=function(r,t,e){return(null==t||t<0)&&(t=0),(null==e||e>r.length)&&(e=r.length),new y(r.subarray(t,e))},U=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],M=function(r,t,e){var n=new Error(t||U[r]);if(n.code=r,Error.captureStackTrace&&Error.captureStackTrace(n,M),!e)throw n;return n},V=function(r,t,e,n){var o=r.length,i=n?n.length:0;if(!o||t.f&&!t.l)return e||new y(0);var u=!e,a=u||2!=t.i,f=t.i;u&&(e=new y(3*o));var c=function(r){var t=e.length;if(r>t){var n=new y(Math.max(2*t,r));n.set(e),e=n}},l=t.f||0,s=t.p||0,p=t.b||0,b=t.l,d=t.d,m=t.m,w=t.n,O=8*o;do{if(!b){l=D(r,s,1);var x=D(r,s+1,3);if(s+=3,!x){var P=r[(z=F(s)+4)-4]|r[z-3]<<8,E=z+P;if(E>o){f&&M(0);break}a&&c(p+P),e.set(r.subarray(z,E),p),t.b=p+=P,t.p=s=8*E,t.f=l;continue}if(1==x)b=T,d=_,m=9,w=5;else if(2==x){var I=D(r,s,31)+257,N=D(r,s+10,15)+4,k=I+D(r,s+5,31)+1;s+=14;for(var U=new y(k),V=new y(19),X=0;X<N;++X)V[g[X]]=D(r,s+3*X,7);s+=3*N;var B=C(V),q=(1<<B)-1,$=A(V,B,1);for(X=0;X<k;){var z,G=$[D(r,s,q)];if(s+=15&G,(z=G>>4)<16)U[X++]=z;else{var W=0,Y=0;for(16==z?(Y=3+D(r,s,3),s+=2,W=U[X-1]):17==z?(Y=3+D(r,s,7),s+=3):18==z&&(Y=11+D(r,s,127),s+=7);Y--;)U[X++]=W}}var H=U.subarray(0,I),K=U.subarray(I);m=C(H),w=C(K),b=A(H,m,1),d=A(K,w,1)}else M(1);if(s>O){f&&M(0);break}}a&&c(p+131072);for(var Z=(1<<m)-1,J=(1<<w)-1,Q=s;;Q=s){var rr=(W=b[R(r,s)&Z])>>4;if((s+=15&W)>O){f&&M(0);break}if(W||M(2),rr<256)e[p++]=rr;else{if(256==rr){Q=s,b=null;break}var tr=rr-254;if(rr>264){var er=v[X=rr-257];tr=D(r,s,(1<<er)-1)+S[X],s+=er}var nr=d[R(r,s)&J],or=nr>>4;nr||M(3),s+=15&nr;K=j[or];if(or>3){er=h[or];K+=R(r,s)&(1<<er)-1,s+=er}if(s>O){f&&M(0);break}a&&c(p+131072);var ir=p+tr;if(p<K){var ur=i-K,ar=Math.min(K,ir);for(ur+p<0&&M(3);p<ar;++p)e[p]=n[ur+p]}for(;p<ir;++p)e[p]=e[p-K]}}t.l=b,t.p=Q,t.b=p,t.f=l,b&&(l=1,t.m=m,t.d=d,t.n=w)}while(!l);return p!=e.length&&u?L(e,0,p):e.subarray(0,p)},X=new y(0),B=function(r,t,e){for(var n=r(),o=r.toString(),i=o.slice(o.indexOf("[")+1,o.lastIndexOf("]")).replace(/\s+/g,"").split(","),u=0;u<n.length;++u){var a=n[u],f=i[u];if("function"==typeof a){t+=";"+f+"=";var c=a.toString();if(a.prototype)if(-1!=c.indexOf("[native code]")){var l=c.indexOf(" ",8)+1;t+=c.slice(l,c.indexOf("(",l))}else for(var s in t+=c,a.prototype)t+=";"+f+".prototype."+s+"="+a.prototype[s].toString();else t+=c}else e[f]=a}return t},q=[],$=function(r,t,e,n){if(!q[e]){for(var o="",i={},u=r.length-1,a=0;a<u;++a)o=B(r[a],o,i);q[e]={c:B(r[u],o,i),e:i}}var f=function(r,t){var e={};for(var n in r)e[n]=r[n];for(var n in t)e[n]=t[n];return e}({},q[e].e);return function(r,t,e,n,o){var i=new Worker(b[t]||(b[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return i.onmessage=function(r){var t=r.data,e=t.$e$;if(e){var n=new Error(e[0]);n.code=e[1],n.stack=e[2],o(n,null)}else o(null,t)},i.postMessage(e,n),i}(q[e].c+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];onmessage="+t.toString()+"}",e,f,function(r){var t=[];for(var e in r)r[e].buffer&&t.push((r[e]=new r[e].constructor(r[e])).buffer);return t}(f),n)},z=function(){return[y,d,m,v,h,g,S,j,T,_,P,U,A,C,D,R,F,L,M,V,J,G,W]},G=function(r){return postMessage(r,[r.buffer])},W=function(r){return r&&{out:r.size&&new y(r.size),dictionary:r.dictionary}},Y=function(r,t,e,n,o,i){var u=$(e,n,o,(function(r,t){u.terminate(),i(r,t)}));return u.postMessage([r,t],t.consume?[r.buffer]:[]),function(){u.terminate()}},H=function(r,t){return r[t]|r[t+1]<<8},K=function(r,t){return(r[t]|r[t+1]<<8|r[t+2]<<16|r[t+3]<<24)>>>0},Z=function(r,t){return K(r,t)+4294967296*K(r,t+4)};function J(r,t){return V(r,{i:2},t&&t.out,t&&t.dictionary)}var Q="undefined"!=typeof TextDecoder&&new TextDecoder;try{Q.decode(X,{stream:!0}),1}catch(r){}var rr=function(r){for(var t="",e=0;;){var n=r[e++],o=(n>127)+(n>223)+(n>239);if(e+o>r.length)return{s:t,r:L(r,e-1)};o?3==o?(n=((15&n)<<18|(63&r[e++])<<12|(63&r[e++])<<6|63&r[e++])-65536,t+=String.fromCharCode(55296|n>>10,56320|1023&n)):t+=1&o?String.fromCharCode((31&n)<<6|63&r[e++]):String.fromCharCode((15&n)<<12|(63&r[e++])<<6|63&r[e++]):t+=String.fromCharCode(n)}};function tr(r,t){if(t){for(var e="",n=0;n<r.length;n+=16384)e+=String.fromCharCode.apply(null,r.subarray(n,n+16384));return e}if(Q)return Q.decode(r);var o=rr(r),i=o.s;return(e=o.r).length&&M(8),i}var er=function(r,t){return t+30+H(r,t+26)+H(r,t+28)},nr=function(r,t,e){var n=H(r,t+28),o=H(r,t+30),i=tr(r.subarray(t+46,t+46+n),!(2048&H(r,t+8))),u=t+46+n,a=or(r,u,o,e,K(r,t+20),K(r,t+24),K(r,t+42)),f=a[0],c=a[1],l=a[2];return[H(r,t+10),f,c,i,u+o+H(r,t+32),l]},or=function(r,t,e,n,o,i,u){var a=4294967295==o,f=4294967295==i,c=4294967295==u,l=t+e;if(n&&a+f+c){for(;t+4<l;t+=4+H(r,t+2))if(1==H(r,t))return[a?Z(r,t+4+8*f):o,f?Z(r,t+4):i,c?Z(r,t+4+8*(f+a)):u,1];n<2&&M(13)}return[o,i,u,0]},ir="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(r){r()};function ur(r,t,e){e||(e=t,t={}),"function"!=typeof e&&M(7);var n=[],o=function(){for(var r=0;r<n.length;++r)n[r]()},i={},u=function(r,t){ir((function(){e(r,t)}))};ir((function(){u=e}));for(var a=r.length-22;101010256!=K(r,a);--a)if(!a||r.length-a>65558)return u(M(13,0,1),null),o;var f=H(r,a+8);if(f){var c=f,l=K(r,a+16),s=117853008==K(r,a-20);if(s){var p=K(r,a-12);(s=101075792==K(r,p))&&(c=f=K(r,p+32),l=K(r,p+48))}for(var b=t&&t.filter,d=function(t){var e=nr(r,l,s),a=e[0],c=e[1],p=e[2],d=e[3],m=e[4],v=e[5],h=er(r,v);l=m;var g=function(r,t){r?(o(),u(r,null)):(t&&(i[d]=t),--f||u(null,i))};if(!b||b({name:d,size:c,originalSize:p,compression:a}))if(a)if(8==a){var w=r.subarray(h,h+c);if(p<524288||c>.8*p)try{g(null,J(w,{out:new y(p)}))}catch(r){g(r,null)}else n.push(function(r,t,e){return e||(e=t,t={}),"function"!=typeof e&&M(7),Y(r,t,[z],(function(r){return G(J(r.data[0],W(r.data[1])))}),1,e)}(w,{size:p},g))}else g(M(14,"unknown compression type "+a,1),null);else g(null,L(r,h,h+c));else g(null,null)},m=0;m<c;++m)d()}else u(null,{});return o}function ar(r){return ar="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},ar(r)}function fr(r,t){for(var e=0;e<t.length;e++){var n=t[e];n.enumerable=n.enumerable||!1,n.configurable=!0,"value"in n&&(n.writable=!0),Object.defineProperty(r,(o=n.key,i=void 0,i=function(r,t){if("object"!==ar(r)||null===r)return r;var e=r[Symbol.toPrimitive];if(void 0!==e){var n=e.call(r,t||"default");if("object"!==ar(n))return n;throw new TypeError("@@toPrimitive must return a primitive value.")}return("string"===t?String:Number)(r)}(o,"string"),"symbol"===ar(i)?i:String(i)),n)}var o,i}function cr(r){var t=pr();return function(){var e,n=yr(r);if(t){var o=yr(this).constructor;e=Reflect.construct(n,arguments,o)}else e=n.apply(this,arguments);return function(r,t){if(t&&("object"===ar(t)||"function"==typeof t))return t;if(void 0!==t)throw new TypeError("Derived constructors may only return object or undefined");return function(r){if(void 0===r)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return r}(r)}(this,e)}}function lr(r){var t="function"==typeof Map?new Map:void 0;return lr=function(r){if(null===r||(e=r,-1===Function.toString.call(e).indexOf("[native code]")))return r;var e;if("function"!=typeof r)throw new TypeError("Super expression must either be null or a function");if(void 0!==t){if(t.has(r))return t.get(r);t.set(r,n)}function n(){return sr(r,arguments,yr(this).constructor)}return n.prototype=Object.create(r.prototype,{constructor:{value:n,enumerable:!1,writable:!0,configurable:!0}}),br(n,r)},lr(r)}function sr(r,t,e){return sr=pr()?Reflect.construct.bind():function(r,t,e){var n=[null];n.push.apply(n,t);var o=new(Function.bind.apply(r,n));return e&&br(o,e.prototype),o},sr.apply(null,arguments)}function pr(){if("undefined"==typeof Reflect||!Reflect.construct)return!1;if(Reflect.construct.sham)return!1;if("function"==typeof Proxy)return!0;try{return Boolean.prototype.valueOf.call(Reflect.construct(Boolean,[],(function(){}))),!0}catch(r){return!1}}function br(r,t){return br=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(r,t){return r.__proto__=t,r},br(r,t)}function yr(r){return yr=Object.setPrototypeOf?Object.getPrototypeOf.bind():function(r){return r.__proto__||Object.getPrototypeOf(r)},yr(r)}var dr=function(r){!function(r,t){if("function"!=typeof t&&null!==t)throw new TypeError("Super expression must either be null or a function");r.prototype=Object.create(t&&t.prototype,{constructor:{value:r,writable:!0,configurable:!0}}),Object.defineProperty(r,"prototype",{writable:!1}),t&&br(r,t)}(i,r);var t,e,n,o=cr(i);function i(){return function(r,t){if(!(r instanceof t))throw new TypeError("Cannot call a class as a function")}(this,i),o.apply(this,arguments)}return t=i,e&&fr(t.prototype,e),n&&fr(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}(lr(Error));function mr(r){var t=new dr(r.message);return r.stack&&(t.stack=r.stack),Error.captureStackTrace&&Error.captureStackTrace(t,mr),t.cause=r,t}function vr(r,t){return function(r){var t=arguments.length>1&&void 0!==arguments[1]?arguments[1]:{},e=t.filter,n=arguments.length>2?arguments[2]:void 0;return n(r,{filter:function(r){return!e||e({path:r.name})}}).then((function(r){return r}),(function(r){throw function(r){return"number"==typeof r.code}(r)?mr(r):r}))}(r,t,hr,!0)}function hr(r){return new Promise((function(t,e){ur(r,(function(r,n){r?e(r):t(n)}))}))}function gr(r){return gr="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},gr(r)}function wr(r,t){for(var e=0;e<t.length;e++){var n=t[e];n.enumerable=n.enumerable||!1,n.configurable=!0,"value"in n&&(n.writable=!0),Object.defineProperty(r,(o=n.key,i=void 0,i=function(r,t){if("object"!==gr(r)||null===r)return r;var e=r[Symbol.toPrimitive];if(void 0!==e){var n=e.call(r,t||"default");if("object"!==gr(n))return n;throw new TypeError("@@toPrimitive must return a primitive value.")}return("string"===t?String:Number)(r)}(o,"string"),"symbol"===gr(i)?i:String(i)),n)}var o,i}function Or(r){var t=jr();return function(){var e,n=Er(r);if(t){var o=Er(this).constructor;e=Reflect.construct(n,arguments,o)}else e=n.apply(this,arguments);return function(r,t){if(t&&("object"===gr(t)||"function"==typeof t))return t;if(void 0!==t)throw new TypeError("Derived constructors may only return object or undefined");return function(r){if(void 0===r)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return r}(r)}(this,e)}}function Sr(r){var t="function"==typeof Map?new Map:void 0;return Sr=function(r){if(null===r||(e=r,-1===Function.toString.call(e).indexOf("[native code]")))return r;var e;if("function"!=typeof r)throw new TypeError("Super expression must either be null or a function");if(void 0!==t){if(t.has(r))return t.get(r);t.set(r,n)}function n(){return xr(r,arguments,Er(this).constructor)}return n.prototype=Object.create(r.prototype,{constructor:{value:n,enumerable:!1,writable:!0,configurable:!0}}),Pr(n,r)},Sr(r)}function xr(r,t,e){return xr=jr()?Reflect.construct.bind():function(r,t,e){var n=[null];n.push.apply(n,t);var o=new(Function.bind.apply(r,n));return e&&Pr(o,e.prototype),o},xr.apply(null,arguments)}function jr(){if("undefined"==typeof Reflect||!Reflect.construct)return!1;if(Reflect.construct.sham)return!1;if("function"==typeof Proxy)return!0;try{return Boolean.prototype.valueOf.call(Reflect.construct(Boolean,[],(function(){}))),!0}catch(r){return!1}}function Pr(r,t){return Pr=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(r,t){return r.__proto__=t,r},Pr(r,t)}function Er(r){return Er=Object.setPrototypeOf?Object.getPrototypeOf.bind():function(r){return r.__proto__||Object.getPrototypeOf(r)},Er(r)}var Ir={XLS_FILE_NOT_SUPPORTED:"You passed a legacy `.xls` file. Only `.xlsx` files are supported",FILE_NOT_SUPPORTED:"Doesn't look like an `.xlsx` file",INVALID_ZIP:"Couldn't unzip `.xlsx` file contents",NO_DATA:"No data"},Ar=function(r){!function(r,t){if("function"!=typeof t&&null!==t)throw new TypeError("Super expression must either be null or a function");r.prototype=Object.create(t&&t.prototype,{constructor:{value:r,writable:!0,configurable:!0}}),Object.defineProperty(r,"prototype",{writable:!1}),t&&Pr(r,t)}(i,r);var t,e,n,o=Or(i);function i(r,t){var e;return function(r,t){if(!(r instanceof t))throw new TypeError("Cannot call a class as a function")}(this,i),(e=o.call(this,Ir[r]||r)).code=r,e.name="InvalidInputError",e.cause=t,e}return t=i,e&&wr(t.prototype,e),n&&wr(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}(Sr(Error));function Nr(r){var t=r.path;return t.endsWith(".xml")||t.endsWith(".xml.rels")}var kr=[80,75],Tr=[208,207,17,224],_r=[kr,Tr];_r.indexOf(kr);var Cr,Dr=_r.indexOf(Tr);function Rr(r,t){var e="undefined"!=typeof Symbol&&r[Symbol.iterator]||r["@@iterator"];if(e)return(e=e.call(r)).next.bind(e);if(Array.isArray(r)||(e=function(r,t){if(!r)return;if("string"==typeof r)return Fr(r,t);var e=Object.prototype.toString.call(r).slice(8,-1);"Object"===e&&r.constructor&&(e=r.constructor.name);if("Map"===e||"Set"===e)return Array.from(r);if("Arguments"===e||/^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(e))return Fr(r,t)}(r))||t&&r&&"number"==typeof r.length){e&&(r=e);var n=0;return function(){return n>=r.length?{done:!0}:{done:!1,value:r[n++]}}}throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.")}function Fr(r,t){(null==t||t>r.length)&&(t=r.length);for(var e=0,n=new Array(t);e<t;e++)n[e]=r[e];return n}function Lr(r){for(var t,e=function(){var r,t=function(r){for(var t=[],e=0;e<r.length;)t.push(e),e++;return t}(_r),e=0;return function(n){var o;return isNaN(r)&&(1===(t=t.filter((function(r){if(n===_r[r][e])return _r[r].length===e+1&&(o=r),!0}))).length?r=o:0===t.length&&(r=-1)),e++,r}}(),n=Rr(r);!(t=n()).done;){if(Ur(t.value,e))return}!function(r){throw new Ar(0===r?"NO_DATA":"FILE_NOT_SUPPORTED")}(r.length)}function Ur(r,t){var e=t(r);if(void 0!==e){if(e===Dr)throw new Ar("XLS_FILE_NOT_SUPPORTED");if(e<0)throw new Ar("FILE_NOT_SUPPORTED");return!0}}function Mr(r){return ArrayBuffer.isView(r)?new Uint8Array(r.buffer,r.byteOffset,r.byteLength):new Uint8Array(r)}function Vr(r){var t=Date.now();("undefined"!=typeof global?Boolean(global.READ_EXCEL_FILE_CHECKPOINTS):"undefined"!=typeof window&&Boolean(window.READ_EXCEL_FILE_CHECKPOINTS))&&(Cr&&console.log("  -",t-Cr,"ms"),console.log("*",r)),Cr=t}function Xr(r){return Cr=void 0,Vr("unpack files"),function(r){if(r instanceof File||r instanceof Blob)return r.arrayBuffer().then(Mr);if(r instanceof ArrayBuffer||ArrayBuffer.isView(r))return Promise.resolve(Mr(r));return Promise.reject(new Ar("INPUT_TYPE_NOT_SUPPORTED"))}(r).then((function(r){return Lr(r),vr(r,{filter:Nr}).then((function(r){return r}),(function(r){throw r instanceof dr?new Ar("INVALID_ZIP",r.cause):r}))}))}function Br(r){return r.indexOf("_x")<0?r:r.replace(/_x([0-9A-Fa-f]{4})_/g,(function(r,t){return String.fromCharCode(parseInt(t,16))}))}function qr(r,t){var e={workbookPr:void 0,sheets:[]};return t(r,e,(function(r,t,e){"workbookPr"===r?e.workbookPr||(e.workbookPr={epoch1904:"1"===t.date1904}):"sheet"===r&&t.name&&e.sheets.push({id:Number(t.sheetId),name:Br(t.name),relationId:t.id})}),null,null).then((function(){return function(r){return{epoch1904:!!r.workbookPr&&r.workbookPr.epoch1904,sheets:r.sheets}}(e)}))}function $r(r,t){var e="http://schemas.openxmlformats.org/officeDocument/2006/relationships/",n="http://purl.oclc.org/ooxml/officeDocument/relationships/",o={sheets:{},sharedStrings:void 0,styles:void 0};return t(r,o,(function(r,t,o){"Relationship"===r&&function(r,t,o,u){switch(o){case e+"styles":case n+"styles":r.styles=i(u);break;case e+"sharedStrings":case n+"sharedStrings":r.sharedStrings=i(u);break;case e+"worksheet":case n+"worksheet":r.sheets[t]=i(u)}}(o,t.Id,t.Type,t.Target)}),null,null).then((function(){return o}));function i(r){return"/"===r[0]?r.slice(1):"xl/"+r}}function zr(r){return zr="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},zr(r)}var Gr=["xfId"];function Wr(r,t){var e=Object.keys(r);if(Object.getOwnPropertySymbols){var n=Object.getOwnPropertySymbols(r);t&&(n=n.filter((function(t){return Object.getOwnPropertyDescriptor(r,t).enumerable}))),e.push.apply(e,n)}return e}function Yr(r){for(var t=1;t<arguments.length;t++){var e=null!=arguments[t]?arguments[t]:{};t%2?Wr(Object(e),!0).forEach((function(t){Hr(r,t,e[t])})):Object.getOwnPropertyDescriptors?Object.defineProperties(r,Object.getOwnPropertyDescriptors(e)):Wr(Object(e)).forEach((function(t){Object.defineProperty(r,t,Object.getOwnPropertyDescriptor(e,t))}))}return r}function Hr(r,t,e){return(t=function(r){var t=function(r,t){if("object"!==zr(r)||null===r)return r;var e=r[Symbol.toPrimitive];if(void 0!==e){var n=e.call(r,t||"default");if("object"!==zr(n))return n;throw new TypeError("@@toPrimitive must return a primitive value.")}return("string"===t?String:Number)(r)}(r,"string");return"symbol"===zr(t)?t:String(t)}(t))in r?Object.defineProperty(r,t,{value:e,enumerable:!0,configurable:!0,writable:!0}):r[t]=e,r}function Kr(r,t){if(null==r)return{};var e,n,o=function(r,t){if(null==r)return{};var e,n,o={},i=Object.keys(r);for(n=0;n<i.length;n++)e=i[n],t.indexOf(e)>=0||(o[e]=r[e]);return o}(r,t);if(Object.getOwnPropertySymbols){var i=Object.getOwnPropertySymbols(r);for(n=0;n<i.length;n++)e=i[n],t.indexOf(e)>=0||Object.prototype.propertyIsEnumerable.call(r,e)&&(o[e]=r[e])}return o}function Zr(r,t){var e={numberFormats:[],baseStyles:[],styles:[],cellStyleXfs:!1,cellXfs:!1};return t(r,e,(function(r,t,e){if("numFmt"===r){var o=Number(t.numFmtId),i={id:o};o>=100&&(i.template=Br(t.formatCode)),e.numberFormats[o]=i}else if("cellStyleXfs"===r)e.cellStyleXfs=!0;else if("cellXfs"===r)e.cellXfs=!0;else if("xf"===r)if(e.cellStyleXfs)e.baseStyles.push(n(t));else if(e.cellXfs){var u=n(t,e.numberFormats);t.xfId&&(u.xfId=Number(t.xfId)),e.styles.push(u)}}),(function(r,t){"cellStyleXfs"===r?t.cellStyleXfs=!1:"cellXfs"===r&&(t.cellXfs=!1)}),null).then((function(){return function(r){return r.styles.map((function(t){if(t.xfId){var e=t.xfId,n=Kr(t,Gr);return Yr(Yr({},r.baseStyles[e]),n)}return t}))}(e)}));function n(r,t){var e={};if(r.numFmtId){var n=Number(r.numFmtId);t&&t[n]?e.numberFormat=t[n]:e.numberFormat={id:n}}return e}}function Jr(r,t){var e={si:void 0,strings:[]};return t(r,e,(function(r,t,e){"si"===r?e.si={t:!1,r:!1,rPh:!1,string:""}:e.si&&function(r,t,e){"t"===r?e.t=!0:"r"===r?e.r=!0:"rPh"===r&&(e.rPh=!0)}(r,0,e.si)}),(function(r,t){"si"===r?(t.strings.push(Br(t.si.string)),t.si=void 0):t.si&&function(r,t){"t"===r?t.t=!1:"r"===r?t.r=!1:"rPh"===r&&(t.rPh=!1)}(r,t.si)}),(function(r,t){t.si&&function(r,t){t.rPh||t.t&&(t.r?t.string+=r:t.string=r)}(r,t.si)})).then((function(){return function(r){return r.strings}(e)}))}function Qr(r,t){t&&(r+=1462);return Math.floor(864e5*(r-25569))}var rt=/;@$/,tt=/[^a-z0#\?%]+/;function et(r,t,e){var n=e[r];return void 0===n?e[r]=function(r){r=r.toLowerCase(),r=r.replace(rt,""),r=r.replace(/\\./g," ");var t=r.split(";");return t.some(e);function e(r){var t=(r=(r=(r=(r=r.replace(/"[^"]*"/g," ")).replace(/(\[?[smhd]{1,2}\]?)[\.\,]00?0?/g,"$1")).replace(/\[([smhd]{1,2})\]/g,"$1")).replace(/\[[^\]]*\]/g,"")).split(tt).filter((function(r){return r}));return 0!==t.length&&t.every((function(r){return nt.indexOf(r)>=0}))}}(t):n}var nt=["s","ss","m","mm","h","hh","am","pm","a","p","d","dd","ddd","dddd","aaa","aaaa","aaaaa","m","mm","mmm","mmmm","mmmmm","y","yy","yyyy","e","ee","eeee"];var ot=[27,28,29,30,31,32,33,34,35,36,50,51,52,53,54,55,56,57,58],it=[27,28,29,30,31,32,33,34,35,36,50,51,52,53,54,55,56,57,58],ut=[14,15,16,17,18,19,20,21,22,45,46,47].concat(ot).concat(it.filter((function(r){return ot.indexOf(r)<0}))).concat([71,72,73,74,75,76,77,78,79,80,81].filter((function(r){return ot.indexOf(r)<0})).filter((function(r){return it.indexOf(r)<0})));function at(r,t){return function(r){if(Array.isArray(r))return r}(r)||function(r,t){var e=null==r?null:"undefined"!=typeof Symbol&&r[Symbol.iterator]||r["@@iterator"];if(null!=e){var n,o,i,u,a=[],f=!0,c=!1;try{if(i=(e=e.call(r)).next,0===t){if(Object(e)!==e)return;f=!1}else for(;!(f=(n=i.call(e)).done)&&(a.push(n.value),a.length!==t);f=!0);}catch(r){c=!0,o=r}finally{try{if(!f&&null!=e.return&&(u=e.return(),Object(u)!==u))return}finally{if(c)throw o}}return a}}(r,t)||function(r,t){if(!r)return;if("string"==typeof r)return ft(r,t);var e=Object.prototype.toString.call(r).slice(8,-1);"Object"===e&&r.constructor&&(e=r.constructor.name);if("Map"===e||"Set"===e)return Array.from(r);if("Arguments"===e||/^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(e))return ft(r,t)}(r,t)||function(){throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.")}()}function ft(r,t){(null==t||t>r.length)&&(t=r.length);for(var e=0,n=new Array(t);e<t;e++)n[e]=r[e];return n}var ct=[null,null];function lt(r,t,e,n,o){var i=at(o,7),u=i[0],a=i[1],f=i[2],c=i[3],l=i[4],s=i[5],p=i[6];switch(r||"n"){case"str":return void 0===e?"VALUE_MISSING":e?["s",e]:ct;case"inlineStr":return void 0===n?"VALUE_MISSING":["s",n];case"s":if(!e)return"VALUE_MISSING";var b=Number(e);return isNaN(b)||void 0===u[b]?"VALUE_INVALID":["s",u[b]];case"b":return e?"1"===e?["b",!0]:"0"===e?["b",!1]:"VALUE_INVALID":"VALUE_MISSING";case"e":return e?["e",e]:"VALUE_MISSING";case"d":if(!e)return ct;var y=new Date(e);return isNaN(y.valueOf())?"VALUE_INVALID":["d",y.getTime()];case"n":if(!e)return ct;if(t){var d=Number(t);if(isNaN(d)||void 0===a[d])return"FORMAT_INVALID";if(function(r,t,e,n){return!!r.numberFormat&&!!(ut.indexOf(r.numberFormat.id)>=0||t&&r.numberFormat.template===t||e&&r.numberFormat.template&&et(r.numberFormat.id,r.numberFormat.template,n))}(a[d],l,s,c)){var m=Number(e);return isNaN(m)?"VALUE_INVALID":["d",Qr(m,f)]}}if(p)return["n",e];var v=Number(e);return isNaN(v)?"VALUE_INVALID":["n",v];default:return"TYPE_INVALID"}}function st(r){for(var t=0,e=0;e<r.length;){var n=r.charCodeAt(e);if(n>=48&&n<=57){var o=Number(r.slice(e));return isNaN(o)&&pt(r),[o,t]}t*=26,t+=r.charCodeAt(e)-64,e++}pt(r)}function pt(r){throw new Error('<c r="'.concat(r,'">'))}function bt(r,t){return function(r){if(Array.isArray(r))return r}(r)||function(r,t){var e=null==r?null:"undefined"!=typeof Symbol&&r[Symbol.iterator]||r["@@iterator"];if(null!=e){var n,o,i,u,a=[],f=!0,c=!1;try{if(i=(e=e.call(r)).next,0===t){if(Object(e)!==e)return;f=!1}else for(;!(f=(n=i.call(e)).done)&&(a.push(n.value),a.length!==t);f=!0);}catch(r){c=!0,o=r}finally{try{if(!f&&null!=e.return&&(u=e.return(),Object(u)!==u))return}finally{if(c)throw o}}return a}}(r,t)||yt(r,t)||function(){throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.")}()}function yt(r,t){if(r){if("string"==typeof r)return dt(r,t);var e=Object.prototype.toString.call(r).slice(8,-1);return"Object"===e&&r.constructor&&(e=r.constructor.name),"Map"===e||"Set"===e?Array.from(r):"Arguments"===e||/^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(e)?dt(r,t):void 0}}function dt(r,t){(null==t||t>r.length)&&(t=r.length);for(var e=0,n=new Array(t);e<t;e++)n[e]=r[e];return n}var mt=null;function vt(r,t,e){var n,o=e.sharedStrings,i=e.styles,u=e.epoch1904,a=e.dateFormatDetectionCache,f=e.options,c=[o,i,u,a,f.dateFormat,!1!==f.smartDateParser,f.parseNumber],l=[],p=[],b={dimension:void 0,sheetData:void 0};return t(r,b,(function(r,t,e){"dimension"===r?e.dimension=function(r){var t=r.split(":").map(st);1===t.length&&(t=[t[0],t[0]]);return t}(t.ref):"sheetData"===r?e.sheetData={c:void 0,rows:[],row:void 0,rowNumber:void 0,rowIndexShift:0,cursor:[0,0],rowCount:0,columnCount:0,dataRowCount:0,dataColumnCount:0,errors:[]}:e.sheetData&&function(r,t,e){"row"===r?(t.r&&(e.rowNumber=Number(t.r)),e.row=[]):"c"===r?(e.c={v:!1,is:!1,t:!1,r:!1,rPh:!1,vText:void 0,inlineString:void 0,attributes:void 0},e.c.attributes=t):e.c&&function(r,t,e){"v"===r?e.v=!0:"is"===r?(e.is=!0,e.inlineString=""):"t"===r?e.t=!0:"r"===r?e.r=!0:"rPh"===r&&(e.rPh=!0)}(r,0,e.c)}(r,t,e.sheetData)}),(function(r,t){t.sheetData&&function(r,t){if("row"===r){if(t.rowNumber){var e=t.rowIndexShift+t.rows.length;if(t.rowNumber<=e)throw new s("Out-of-place <row/> number ".concat(t.rowNumber," follows <row/> number ").concat(e));for(;t.rowNumber>t.rowIndexShift+t.rows.length+1;)t.rows.push([])}t.rows.push(t.row),t.row.length>0&&(t.dataRowCount=t.rowNumber),t.rowNumber>t.rowCount&&(t.rowCount=t.rowNumber),t.row=void 0,t.rowNumber=void 0}else if("c"===r){var o=function(r){var t=r.attributes,e=r.inlineString,n=r.vText,o=bt(st(t.r),2),i=o[0],u=o[1],a=function(r,t,e,n,o,i){var u=function(r,t,e,n,o){var i=lt(r,t,e,n,o);if("VALUE_MISSING"===i)switch(r||"n"){case"str":case"inlineStr":case"s":case"b":return ct}if("e"===r)return ct;return i}(r,t,e,n,o);if(Array.isArray(u)&&"s"===u[0]&&(i&&(u[1]=u[1].trim()),""===u[1]))return ct;return u}(t.t,t.s,n,e,c,!1!==f.trim);if("string"==typeof a)return{row:i,column:u,error:a};return{row:i,column:u,value:d(a[1],a[0])}}(t.c);if(o.row<t.cursor[0]||o.row===t.cursor[0]&&o.column<=t.cursor[1])throw new s("Out-of-place <c/> at row ".concat(o.row," col ").concat(o.column," follows <c/> at row ").concat(t.cursor[0]," col ").concat(t.cursor[1]));if(t.cursor[0]=o.row,t.cursor[1]=o.column,t.rowNumber||(t.rowNumber=o.row),o.error)n&&y(o),t.errors.push(o);else if(o.value!==mt){for(;o.column>t.row.length+1;)t.row.push(mt);t.row.push(o.value),o.column>t.dataColumnCount&&(t.dataColumnCount=o.column)}o.column>t.columnCount&&(t.columnCount=o.column),t.c=void 0}else t.c&&function(r,t){"v"===r?(t.v=!1,t.vText||(t.vText=""),"str"===t.attributes.t&&(t.vText=Br(t.vText))):"is"===r?(t.is=!1,t.inlineString=Br(t.inlineString)):"t"===r?t.t=!1:"r"===r?t.r=!1:"rPh"===r&&(t.rPh=!1)}(r,t.c)}(r,t.sheetData)}),(function(r,t){t.sheetData&&function(r,t){t.c&&function(r,t){t.v?t.vText=r:t.is&&(t.rPh||t.t&&(t.r?t.inlineString+=r:t.inlineString=r))}(r,t.c)}(r,t.sheetData)}),(function(r){if(!b.sheetData)return;var t=function(r){return r.sheetData.rows}(b),e=function(r){return r.sheetData.errors}(b);if(r)l=l.concat(t),(p=p.concat(e)).length>0&&y(p[0]);else if(t.length>1){var n=t.slice(0,-1);l=l.concat(n),p=p.concat(e),function(r,t){r.sheetData.rowIndexShift+=r.sheetData.rows.length-t.length,r.sheetData.rows=t}(b,t.slice(-1)),function(r,t){r.sheetData.errors=t}(b,[])}})).then((function(){var r=b.sheetData,t=r.rowCount,e=r.columnCount,n=r.dataRowCount,o=r.dataColumnCount;if(n<t&&(l=l.slice(0,n)),o<e)for(var i=0;i<l.length;)l[i].length>o&&(l[i]=l[i].slice(0,o)),i++;for(var u,a=function(r,t){var e="undefined"!=typeof Symbol&&r[Symbol.iterator]||r["@@iterator"];if(e)return(e=e.call(r)).next.bind(e);if(Array.isArray(r)||(e=yt(r))||t&&r&&"number"==typeof r.length){e&&(r=e);var n=0;return function(){return n>=r.length?{done:!0}:{done:!1,value:r[n++]}}}throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.")}(l);!(u=a()).done;)for(var f=u.value;f.length<o;)f.push(mt);return l}));function y(r){var t=r.row,e=r.column,n=r.error;throw new s("<c/> at row ".concat(t,", col ").concat(e,": ").concat(n))}function d(r,t){return"n"===t?f.parseNumber?f.parseNumber(r):r:"d"===t?new Date(r):r}}function ht(r){return"undefined"!=typeof TextDecoder?(new TextDecoder).decode(r):tr(r)}function gt(r){return gt="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},gt(r)}function wt(r){return wt="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},wt(r)}function Ot(r,t){for(var e=0;e<t.length;e++){var n=t[e];n.enumerable=n.enumerable||!1,n.configurable=!0,"value"in n&&(n.writable=!0),Object.defineProperty(r,(o=n.key,i=void 0,i=function(r,t){if("object"!==wt(r)||null===r)return r;var e=r[Symbol.toPrimitive];if(void 0!==e){var n=e.call(r,t||"default");if("object"!==wt(n))return n;throw new TypeError("@@toPrimitive must return a primitive value.")}return("string"===t?String:Number)(r)}(o,"string"),"symbol"===wt(i)?i:String(i)),n)}var o,i}function St(r){var t=Pt();return function(){var e,n=It(r);if(t){var o=It(this).constructor;e=Reflect.construct(n,arguments,o)}else e=n.apply(this,arguments);return function(r,t){if(t&&("object"===wt(t)||"function"==typeof t))return t;if(void 0!==t)throw new TypeError("Derived constructors may only return object or undefined");return function(r){if(void 0===r)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return r}(r)}(this,e)}}function xt(r){var t="function"==typeof Map?new Map:void 0;return xt=function(r){if(null===r||(e=r,-1===Function.toString.call(e).indexOf("[native code]")))return r;var e;if("function"!=typeof r)throw new TypeError("Super expression must either be null or a function");if(void 0!==t){if(t.has(r))return t.get(r);t.set(r,n)}function n(){return jt(r,arguments,It(this).constructor)}return n.prototype=Object.create(r.prototype,{constructor:{value:n,enumerable:!1,writable:!0,configurable:!0}}),Et(n,r)},xt(r)}function jt(r,t,e){return jt=Pt()?Reflect.construct.bind():function(r,t,e){var n=[null];n.push.apply(n,t);var o=new(Function.bind.apply(r,n));return e&&Et(o,e.prototype),o},jt.apply(null,arguments)}function Pt(){if("undefined"==typeof Reflect||!Reflect.construct)return!1;if(Reflect.construct.sham)return!1;if("function"==typeof Proxy)return!0;try{return Boolean.prototype.valueOf.call(Reflect.construct(Boolean,[],(function(){}))),!0}catch(r){return!1}}function Et(r,t){return Et=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(r,t){return r.__proto__=t,r},Et(r,t)}function It(r){return It=Object.setPrototypeOf?Object.getPrototypeOf.bind():function(r){return r.__proto__||Object.getPrototypeOf(r)},It(r)}var At=function(r){!function(r,t){if("function"!=typeof t&&null!==t)throw new TypeError("Super expression must either be null or a function");r.prototype=Object.create(t&&t.prototype,{constructor:{value:r,writable:!0,configurable:!0}}),Object.defineProperty(r,"prototype",{writable:!1}),t&&Et(r,t)}(i,r);var t,e,n,o=St(i);function i(r,t){var e;return function(r,t){if(!(r instanceof t))throw new TypeError("Cannot call a class as a function")}(this,i),(e=o.call(this,"Sheet not found: ".concat("number"==typeof r?r+". Sheet count: "+t.length:r+". Available sheets: "+t.join(", ")))).name="SheetNotFoundError",e.sheet=r,e.sheets=t,e}return t=i,e&&Ot(t.prototype,e),n&&Ot(t,n),Object.defineProperty(t,"prototype",{writable:!1}),t}(xt(Error));function Nt(r){return Nt="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(r){return typeof r}:function(r){return r&&"function"==typeof Symbol&&r.constructor===Symbol&&r!==Symbol.prototype?"symbol":typeof r},Nt(r)}function kt(r,t){var e="undefined"!=typeof Symbol&&r[Symbol.iterator]||r["@@iterator"];if(e)return(e=e.call(r)).next.bind(e);if(Array.isArray(r)||(e=function(r,t){if(!r)return;if("string"==typeof r)return Tt(r,t);var e=Object.prototype.toString.call(r).slice(8,-1);"Object"===e&&r.constructor&&(e=r.constructor.name);if("Map"===e||"Set"===e)return Array.from(r);if("Arguments"===e||/^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(e))return Tt(r,t)}(r))||t&&r&&"number"==typeof r.length){e&&(r=e);var n=0;return function(){return n>=r.length?{done:!0}:{done:!1,value:r[n++]}}}throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.")}function Tt(r,t){(null==t||t>r.length)&&(t=r.length);for(var e=0,n=new Array(t);e<t;e++)n[e]=r[e];return n}function _t(r,t){var e=Object.keys(r);if(Object.getOwnPropertySymbols){var n=Object.getOwnPropertySymbols(r);t&&(n=n.filter((function(t){return Object.getOwnPropertyDescriptor(r,t).enumerable}))),e.push.apply(e,n)}return e}function Ct(r){for(var t=1;t<arguments.length;t++){var e=null!=arguments[t]?arguments[t]:{};t%2?_t(Object(e),!0).forEach((function(t){Dt(r,t,e[t])})):Object.getOwnPropertyDescriptors?Object.defineProperties(r,Object.getOwnPropertyDescriptors(e)):_t(Object(e)).forEach((function(t){Object.defineProperty(r,t,Object.getOwnPropertyDescriptor(e,t))}))}return r}function Dt(r,t,e){return(t=function(r){var t=function(r,t){if("object"!==Nt(r)||null===r)return r;var e=r[Symbol.toPrimitive];if(void 0!==e){var n=e.call(r,t||"default");if("object"!==Nt(n))return n;throw new TypeError("@@toPrimitive must return a primitive value.")}return("string"===t?String:Number)(r)}(r,"string");return"symbol"===Nt(t)?t:String(t)}(t))in r?Object.defineProperty(r,t,{value:e,enumerable:!0,configurable:!0,writable:!0}):r[t]=e,r}function Rt(r,t){var e=arguments.length>2&&void 0!==arguments[2]?arguments[2]:{},n=function(r){Vr("convert files to strings");for(var t={},e=0,n=Object.keys(r);e<n.length;e++){var o=n[e];t[o]=ht(r[o])}return t}(t);return Vr("parse spreadsheet info and file paths"),Lt({"xl/_rels/workbook.xml.rels":{name:"filePaths",parse:$r},"xl/workbook.xml":{name:"spreadsheetInfo",parse:qr}},n,r).then((function(t){var o=t.spreadsheetInfo,i=t.filePaths;return Vr('parse "shared strings" and "styles"'),Lt(function(r){var t;return Dt(t={},r.sharedStrings||"xl/sharedStrings.xml",{name:"sharedStrings",parse:Jr,fallback:Promise.resolve([])}),Dt(t,r.styles||"xl/styles.xml",{name:"styles",parse:Zr,fallback:{}}),t}(i),n,r).then((function(t){var u=t.sharedStrings,a=t.styles,f=e.sheets?e.sheets.map((function(r){return function(r,t){if("string"==typeof r)for(var e,n=kt(t);!(e=n()).done;){var o=e.value;if(o.name===r)return o.relationId}else if(r<=t.length)return t[r-1].relationId;throw new At(r,t.map((function(r){return r.name})))}(r,o.sheets)})):o.sheets.map((function(r){return r.relationId}));Vr("parse sheet".concat(1===f.length?"":"s"," data"));return Lt(function(r,t,e){return Object.keys(r.sheets).filter((function(r){return t.includes(r)})).reduce((function(t,n){return Ct(Ct({},t),{},Dt({},r.sheets[n],{name:n,parse:function(r,t){return vt(r,t,e)}}))}),{})}(i,f,{sharedStrings:u,styles:a,epoch1904:o.epoch1904,dateFormatDetectionCache:[],options:e}),n,r).then((function(r){return Vr("end"),f.map((function(t){return{sheet:Ft(t,o.sheets),data:r[t]}}))}))}))}))}function Ft(r,t){for(var e,n=kt(t);!(e=n()).done;){var o=e.value;if(o.relationId===r)return o.name}throw new Error("Sheet relation ID not found: ".concat(r))}function Lt(r,t,e){for(var n,o,i={},u=0,a=Object.keys(r);u<a.length;u++)n=void 0,o=void 0,n=a[u],o=r[n],i[o.name]=void 0===t[n]?void 0===o.fallback?function(){throw new s('"'.concat(n,'" file not found inside the `.xlsx` file'))}():o.fallback:o.parse(t[n],e);for(var f=[],c=function(){var r,t=p[l];"object"===gt(r=i[t])&&"function"==typeof r.then&&f.push(i[t].then((function(r){i[t]=r})))},l=0,p=Object.keys(i);l<p.length;l++)c();return f.length>0?Promise.all(f).then((function(){return i})):i}return function(r,t){return Xr(r).then((function(r){return function(r,t,e,n){return n&&n.parseNumber||(n=Ct(Ct({},n),{},{parseNumber:null})),Rt(t,e,n)}(0,p,r,t)}))}}));
+//# sourceMappingURL=read-excel-file.min.js.map
+</script>
 <script type="module">
+// Pure validation and reconciliation. No network or browser storage.
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+function amount(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value * 100) / 100;
+    let s = String(value ?? '').trim().replace(/[$\s]/g, '');
+    if (!s) throw new Error('Falta un importe.');
+    const negative = /^\(.*\)$/.test(s);
+    s = s.replace(/[()]/g, '');
+    if (s.includes(',') && s.includes('.')) {
+        s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    } else if (s.includes(',')) {
+        s = /^-?\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(s)) throw new Error(`Importe no válido: ${value}`);
+    const n = Number(s) * (negative ? -1 : 1);
+    if (!Number.isFinite(n) || Math.abs(n) > Number.MAX_SAFE_INTEGER / 100) throw new Error('Importe fuera de rango.');
+    return Math.round(n * 100) / 100;
+}
+function dateISO(value) {
+    if (value === '' || value == null) return '';
+    if (value instanceof Date && !isNaN(value)) return value.toISOString().slice(0, 10);
+    let s = String(value).trim();
+    const mx = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (mx) s = `${mx[3]}-${mx[2].padStart(2, '0')}-${mx[1].padStart(2, '0')}`;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || new Date(s + 'T12:00:00Z').toISOString().slice(0, 10) !== s) throw new Error(`Fecha no válida: ${value}`);
+    return s;
+}
+function validateDb(input) {
+    if (!plain(input) || !Object.keys(input).length) throw new Error('El respaldo no contiene cuentas.');
+    const result = Object.create(null);
+    for (const [account, data] of Object.entries(input)) {
+        if (!account.trim() || ['__proto__', 'constructor', 'prototype'].includes(account) || !plain(data) || !Array.isArray(data.movimientos)) throw new Error('Estructura de respaldo no válida.');
+        result[account] = { movimientos: data.movimientos.map(m => {
+            if (!plain(m) || typeof m.concepto !== 'string' || !m.concepto.trim()) throw new Error(`Hay un concepto vacío o inválido en ${account}.`);
+            if (m.subcuenta != null && typeof m.subcuenta !== 'string') throw new Error('Subcuenta no válida.');
+            return { fecha: dateISO(m.fecha), concepto: m.concepto.trim(), importe: amount(m.importe), subcuenta: m.subcuenta?.trim() || null };
+        }) };
+    }
+    if (!Object.values(result).some(a => a.movimientos.length)) throw new Error('No se encontraron movimientos. No se cambió ningún dato.');
+    return result;
+}
+const movementKey = (account, m) => JSON.stringify([account, m.subcuenta || '', m.fecha || '', m.concepto.trim().normalize('NFC').toLocaleLowerCase('es-MX').replace(/\s+/g, ' '), Math.round(Number(m.importe) * 100)]);
+// Match occurrences, not just distinct keys: two legitimate equal payments stay two.
+function planMerge(existing, incoming, skipMatches = true) {
+    const additions = [], counts = new Map();
+    for (const [a, data] of Object.entries(existing)) for (const m of data.movimientos) {
+        const k = movementKey(a, m); counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    let matches = 0;
+    for (const [account, data] of Object.entries(incoming)) for (const m of data.movimientos) {
+        const k = movementKey(account, m), n = counts.get(k) || 0;
+        if (n) { matches++; counts.set(k, n - 1); }
+        if (!n || !skipMatches) additions.push({ account, movimiento: { ...m } });
+    }
+    return { additions, matches, total: Object.values(incoming).reduce((n, a) => n + a.movimientos.length, 0) };
+}
+function parseDelimited(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0];
+    const separator = first.includes(';') ? ';' : first.includes('\t') ? '\t' : ',';
+    const rows = []; let row = [], cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === '"') {
+            if (quoted && text[i + 1] === '"') { cell += '"'; i++; }
+            else quoted = !quoted;
+        } else if (c === separator && !quoted) { row.push(cell.trim()); cell = ''; }
+        else if ((c === '\n' || c === '\r') && !quoted) {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cell.trim()); if (row.some(Boolean)) rows.push(row); row = []; cell = '';
+        } else cell += c;
+    }
+    if (quoted) throw new Error('Hay comillas sin cerrar en el CSV.');
+    row.push(cell.trim()); if (row.some(Boolean)) rows.push(row);
+    return rows;
+}
+const normalized = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function movementsFromRows(rows, fallbackSub = null) {
+    const hi = rows.findIndex(r => r.some(c => /^(fecha|date)$/.test(normalized(c))) && r.some(c => /^(concepto|descripcion|note|notes|description)$/.test(normalized(c))));
+    if (hi < 0) throw new Error('Faltan las columnas Fecha y Concepto.');
+    const h = rows[hi].map(normalized), find = re => h.findIndex(x => re.test(x));
+    const fi = find(/^(fecha|date)$/), ci = find(/^(concepto|descripcion|note|notes|description)$/);
+    const ai = find(/^(importe|monto|amount)$/), ii = find(/^(ingreso|ingresos|income|abono)$/), ei = find(/^(egreso|egresos|expense|retiro)$/), si = find(/^subcuenta$/);
+    if (ai < 0 && ii < 0 && ei < 0) throw new Error('Falta Importe, o las columnas Ingreso y Egreso.');
+    const movimientos = [];
+    for (let i = hi + 1; i < rows.length; i++) {
+        const r = rows[i], concepto = String(r[ci] ?? '').trim();
+        // This is the totals block in app-generated workbooks. Notes after it
+        // are documentation, never transactions or instructions to execute.
+        if (!r[fi] && /^(total ingresos|total egresos|saldo final|movimientos)$/i.test(concepto)) break;
+        if (!concepto && !r[fi]) continue; // exported summary/footer, not a movement
+        if (/^(total ingresos|total egresos|saldo final|movimientos|azul =)/i.test(concepto)) continue;
+        try {
+            if (!concepto) throw new Error('Falta el concepto.');
+            const imp = ai >= 0 && r[ai] !== '' && r[ai] != null ? amount(r[ai]) : amount(ii >= 0 ? r[ii] || 0 : 0) - Math.abs(amount(ei >= 0 ? r[ei] || 0 : 0));
+            movimientos.push({ fecha: dateISO(r[fi]), concepto, importe: imp, subcuenta: si >= 0 ? String(r[si] || '').trim() || null : fallbackSub });
+        } catch (e) { throw new Error(`Fila ${i + 1}: ${e.message}`); }
+    }
+    if (!movimientos.length) throw new Error('No se encontraron movimientos válidos.');
+    return movimientos;
+}
+
+
+const TABLE = 'movimientos';
+function installSafety(bridge) {
+    const state = bridge.state;
+    const $ = id => document.getElementById(id);
+    const storageKey = () => 'qwenlia_recovery_' + state().user.id;
+    let busy = false;
+    let preview = null;
+    function notify(text) { $('operation-status').textContent = text; }
+    function snapshots() { return JSON.parse(localStorage.getItem(storageKey()) || '[]'); }
+    function checkpoint(reason) {
+        // Fail closed: a write or delete cannot start if its recovery copy cannot be saved.
+        const entry = { id: crypto.randomUUID(), date: new Date().toISOString(), reason, db: structuredClone(state().db) };
+        const list = [entry, ...snapshots()].slice(0, 15);
+        localStorage.setItem(storageKey(), JSON.stringify(list));
+        return entry;
+    }
+    function download(data, name) {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function onlineReady() {
+        const s = state();
+        if (!s.user || !s.connected || !navigator.onLine || s.pending) throw new Error('Necesitas conexión y todos los cambios sincronizados. Usa Reintentar sincronización y vuelve a intentarlo.');
+        return s;
+    }
+    async function locked(action) {
+        if (busy) return;
+        busy = true; bridge.lock(true);
+        try {
+            if (navigator.locks) {
+                await navigator.locks.request('qwenlia_recovery_' + state().user.id, {ifAvailable:true}, async lock => {
+                    if (!lock) throw new Error('Hay una recuperación o un borrado en otra pestaña. Espera a que termine.');
+                    await action();
+                });
+            } else await action();
+        }
+        catch (e) { notify(e.message || String(e)); }
+        finally { busy = false; bridge.lock(false); }
+    }
+    const dialog = $('safety-dialog');
+    function open(title, body, action, label, danger = false) {
+        $('safety-title').textContent = title;
+        $('safety-body').replaceChildren(body);
+        $('safety-confirm').textContent = label;
+        $('safety-confirm').className = danger ? 'btn danger' : 'btn primary';
+        $('safety-confirm').disabled = false;
+        $('safety-confirm').onclick = action;
+        dialog.showModal();
+        $('safety-cancel').focus();
+    }
+    $('safety-cancel').onclick = () => dialog.close();
+    dialog.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+    function panel(html) { const div = document.createElement('div'); div.innerHTML = html; return div; }
+    function displayPreview(incoming, source) {
+        incoming = validateDb(incoming);
+        if (Object.values(incoming).some(d=>d.movimientos.some(m=>!m.fecha))) throw new Error("QwenLIA necesita fecha en todos los movimientos.");
+        preview = { incoming, source };
+        const plan = planMerge(state().db, incoming);
+        const body = panel(`<p class="source-name">${esc(source)}</p><p>Los datos se agregarán a las cuentas indicadas. Tus movimientos actuales se conservan.</p>
+            <div class="preview-stats"><div><strong>${plan.total}</strong> en el archivo</div><div><strong>${plan.additions.length}</strong> por agregar</div><div><strong>${plan.matches}</strong> coincidencias</div></div>
+            <div class="preview-accounts">${Object.entries(incoming).map(([a, d]) => `<p><b>${esc(a)}</b>: ${d.movimientos.length} movimientos · ${esc([...new Set(d.movimientos.map(m => m.subcuenta || 'Sin subcuenta'))].join(', '))}</p>`).join('')}</div>
+            <label class="check-row"><input id="skip-matches" type="checkbox" checked> Omitir coincidencias de fecha, concepto, importe y destino</label>
+            <p class="muted">Una coincidencia puede ser un pago legítimo repetido. Desmarca la opción si necesitas conservarlos todos.</p>
+            <details><summary>Ver primeros 8 movimientos</summary><ul>${plan.additions.slice(0, 8).map(({account, movimiento:m}) => `<li>${esc(account)} / ${esc(m.subcuenta || 'Sin subcuenta')} · ${esc(m.fecha || 'Planificado')} · ${esc(m.concepto)} · ${bridge.money(m.importe)}</li>`).join('')}</ul></details>`);
+        const update = () => { const p = planMerge(state().db, incoming, $('skip-matches').checked); $('safety-confirm').textContent = `Agregar ${p.additions.length} movimientos`; $('safety-confirm').disabled = !p.additions.length; };
+        open('Revisar recuperación', body, () => {
+            const skip = $('skip-matches').checked;
+            dialog.close();
+            locked(() => merge(incoming, source, skip));
+        }, 'Agregar movimientos');
+        $('skip-matches').onchange = update;
+        update();
+    }
+    async function merge(incoming, source, skip) {
+        onlineReady();
+        await bridge.refresh(); // dedup against fresh cloud state, not a stale screen
+        const s = onlineReady(), owner = s.user.id;
+        const plan = planMerge(s.db, incoming, skip);
+        if (!plan.additions.length) { notify('No hay movimientos nuevos. No se cambió ningún dato.'); return; }
+        checkpoint('Antes de recuperar: ' + source);
+        let saved = 0;
+        // One insert statement per chunk; never erase or replace existing rows.
+        for (let i = 0; i < plan.additions.length; i += 100) {
+            if (state().user?.id !== owner) throw new Error('La sesión cambió. Inicia sesión para continuar.');
+            const chunk = plan.additions.slice(i, i + 100);
+            notify(`Guardando ${saved} de ${plan.additions.length} movimientos…`);
+            const { data, error } = await bridge.cloud.from(TABLE).insert(chunk.map(({ account, movimiento:m }) => ({
+                user_id: owner, account, subcuenta: m.subcuenta, fecha: m.fecha || null, concepto: m.concepto, importe: m.importe,
+                updated_at: new Date().toISOString(), priority: 1, device: 'desktop'
+            }))).select();
+            if (error || data?.length !== chunk.length) {
+                // An ambiguous response may have committed: reload before offering a retry.
+                await bridge.refresh(); bridge.render();
+                throw new Error(`Se confirmaron ${saved} movimientos. ${error?.message || 'No se pudo verificar el último bloque.'} Vuelve a revisar el respaldo: las coincidencias se comprobarán otra vez.`);
+            }
+            saved += data.length;
+        }
+        await bridge.refresh(); bridge.render();
+        notify(`Recuperación guardada: ${saved} movimientos nuevos. Se omitieron ${skip ? plan.matches : 0} coincidencias.`);
+    }
+    async function readWorkbook(file, destination) {
+        if (/\.xls$/i.test(file.name)) throw new Error('Guarda el archivo .xls como .xlsx en Excel antes de importarlo.');
+        /* Excel reader bundled in this page. */
+        const sheets = await window.readXlsxFile(file);
+        const db = Object.create(null);
+        for (const {sheet, data:rows} of sheets) {
+            const title = String(rows[0]?.[0] || '');
+            const match = title.match(/(?:Categoría|Categoria|Cuenta) (.+?) · Subcuenta (.+)$/i);
+            let account = match?.[1]?.trim(), sub = match?.[2]?.trim();
+            if (sub === 'Sin subcuenta') sub = null;
+            if (destination) { account = destination.account; sub = destination.sub || sub || (!match ? sheet : null); }
+            if (!account) throw new Error(`La hoja «${sheet}» no identifica la cuenta. Usa Importar a cuenta y elige su destino.`);
+            if (!db[account]) db[account] = { movimientos: [] };
+            db[account].movimientos.push(...movementsFromRows(rows, sub || null));
+        }
+        return db;
+    }
+    async function importFile(e, single = false) {
+        const file = e.target.files?.[0]; e.target.value = '';
+        if (!file || busy) return;
+        try {
+            const s = state();
+            const destination = single ? { account: s.active, sub: s.sub } : null;
+            if (single && !destination.account) throw new Error('Selecciona la cuenta destino antes de importar.');
+            let incoming;
+            if (/\.json$/i.test(file.name)) { const data = JSON.parse(await file.text()); incoming = data.db || data; }
+            else if (/\.csv$/i.test(file.name)) {
+                if (!s.active) throw new Error('Selecciona la cuenta destino para el CSV.');
+                incoming = { [s.active]: { movimientos: movementsFromRows(parseDelimited(await file.text()), s.sub || file.name.replace(/\.csv$/i, '')) } };
+            } else incoming = await readWorkbook(file, destination);
+            displayPreview(incoming, file.name);
+        } catch(e) { notify('No se importó ningún dato. ' + e.message); }
+    }
+    window.importBackupFile = e => importFile(e);
+    window.importSingleFile = e => importFile(e, true);
+    window.importCSV = e => importFile(e, true);
+
+    async function requestDelete(account, sub = null, id = null) {
+        if (busy || !state().db[account]) return;
+        const affected = state().db[account].movimientos.filter(m => id ? m.id === id : sub ? m.subcuenta === sub : true);
+        if (!affected.length) return;
+        const label = id ? affected[0].concepto : sub || account;
+        const scope = id ? 'este movimiento' : sub ? `la subcuenta «${sub}» de «${account}»` : `la cuenta «${account}» y TODAS sus subcuentas`;
+        const expected = id ? '' : label;
+        const body = panel(`<p>Se eliminará ${esc(scope)} de la nube y de tus dispositivos sincronizados.</p>
+            <div class="danger-summary"><strong>${affected.length} movimiento${affected.length === 1 ? '' : 's'}</strong><br>Saldo de los movimientos: ${bridge.money(affected.reduce((n,m) => n + Number(m.importe), 0))}</div>
+            <p>Antes de borrar, se guardará una copia en este navegador y se descargará un respaldo JSON. Conserva ese archivo para recuperar desde otro dispositivo.</p>
+            ${expected ? `<label for="delete-name">Para confirmar, escribe exactamente: <b>${esc(expected)}</b></label><input id="delete-name" autocomplete="off">` : ''}
+            <p class="muted">Cancelar conserva todos los movimientos.</p>`);
+        open('Confirmar borrado', body, () => {
+            if (expected && $('delete-name').value !== expected) return;
+            dialog.close();
+            locked(async () => {
+                onlineReady(); await bridge.refresh();
+                const s = onlineReady();
+                const fresh = s.db[account]?.movimientos.filter(m => id ? m.id === id : sub ? m.subcuenta === sub : true) || [];
+                const fingerprint = rows => JSON.stringify(rows.map(m => [m.id, movementKey(account, m)]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))));
+                if (fingerprint(fresh) !== fingerprint(affected)) { bridge.render(); throw new Error('Los datos cambiaron en otro dispositivo. Revisa de nuevo antes de borrar.'); }
+                if (fresh.length > 300) throw new Error('Este borrado admite hasta 300 movimientos. Descarga el respaldo y borra una subcuenta a la vez.');
+                const copy = checkpoint('Antes de borrar ' + scope);
+                download({ app:'QwenLIA', exported:copy.date, db:copy.db }, 'QwenLIA_antes_de_borrar_' + copy.date.slice(0,10) + '.json');
+                let query = bridge.cloud.from(TABLE).delete().eq('user_id', s.user.id).eq('account', account).in('id', fresh.map(m => m.id));
+                // Conditional delete: a record edited on another device after
+                // the fresh read stays in the cloud instead of being erased.
+                if (fresh.every(m => m._ts && /^[a-zA-Z0-9_-]+$/.test(String(m.id)))) {
+                    query = query.or(fresh.map(m => `and(id.eq.${m.id},updated_at.eq.${m._ts})`).join(','));
+                }
+                const { data, error } = await query.select('id');
+                if (error) throw new Error('No se pudo confirmar el borrado: ' + error.message + '. La copia de recuperación está guardada.');
+                await bridge.refresh(); bridge.render();
+                notify(`Se eliminaron ${data.length} movimientos de ${label}. Puedes recuperarlos en Copias de recuperación.`);
+            });
+        }, id ? 'Borrar este movimiento' : sub ? 'Borrar esta subcuenta' : 'Borrar toda esta cuenta', true);
+        if (expected) { $('safety-confirm').disabled = true; $('delete-name').oninput = e => { $('safety-confirm').disabled = e.target.value !== expected; }; }
+    }
+    window.deleteAccount = () => requestDelete(state().active);
+    window.deleteAccountNamed = name => requestDelete(name);
+    window.deleteSubaccount = sub => requestDelete(state().active, sub);
+    window.deleteMovement = id => requestDelete(state().active, null, id);
+    window.showRecovery = () => {
+        try {
+            const copies = snapshots();
+            const body = panel('<p>Estas copias están en este navegador y pertenecen a tu sesión. Descárgalas para conservarlas fuera de este dispositivo. Recuperar agrega los movimientos faltantes.</p>');
+            if (!copies.length) body.append(panel('<p>No hay copias todavía. Se crearán antes de importar, editar o borrar.</p>'));
+            for (const copy of copies) {
+                const row = document.createElement('div'); row.className = 'recovery-row';
+                const text = document.createElement('p'); text.textContent = new Date(copy.date).toLocaleString('es-MX') + ' · ' + copy.reason;
+                const restore = document.createElement('button'); restore.className = 'btn'; restore.textContent = 'Revisar recuperación';
+                restore.onclick = () => { dialog.close(); displayPreview(copy.db, copy.reason); };
+                const save = document.createElement('button'); save.className = 'btn'; save.textContent = 'Descargar JSON';
+                save.onclick = () => download({app:'QwenLIA', db:copy.db}, 'QwenLIA_copia_' + copy.date.slice(0,10) + '.json');
+                row.append(text, restore, save); body.append(row);
+            }
+            open('Copias de recuperación', body, () => dialog.close(), 'Cerrar');
+        } catch(e) { notify(e.message); }
+    };
+    window.downloadSafeBackup = () => {
+        try { const c = checkpoint('Respaldo manual'); download({app:'QwenLIA', exported:c.date, db:c.db}, 'QwenLIA_' + c.date.slice(0,10) + '.json'); notify('Respaldo JSON preparado para descargar.'); }
+        catch(e) { notify('No se pudo crear la copia: ' + e.message); }
+    };
+    return { checkpoint, notify, get busy() { return busy; } };
+}
+
+    const esc = escapeHTML;
+    const jsArg = value => esc(JSON.stringify(String(value)));
+    let dataBusy = false;
+    let safety;
+    const userDataKey = () => 'qwenlia_data_' + currentUser?.id;
+    const queueKey = () => 'qwenlia_pending_' + currentUser?.id;
+    let dataRevision = 0;
+    const sumMoney = rows => rows.reduce((n,m)=>n+Math.round(Number(m.importe)*100),0)/100;
+    function persistData() { if (currentUser) localStorage.setItem(userDataKey(), JSON.stringify(db)); }
+    function persistQueue() { if (currentUser) localStorage.setItem(queueKey(), JSON.stringify(pendingChanges)); }
+    function syncStatus(text) { document.getElementById('sync-status').textContent = text; }
+
+
     const SUPABASE_URL = 'https://gbfqlappekttnypdilti.supabase.co';
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdiZnFsYXBwZWt0dG55cGRpbHRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NjAyNzUsImV4cCI6MjA5MjEzNjI3NX0._L2jYcmnPPlXeIl9wHcUX45_onjxNUX0SbDJZcXenRQ';
     
@@ -501,7 +837,7 @@
         if (_loggingOut) return;
         _loggingOut = true;
         try { await supabase.auth.signOut(); } catch(e) {}
-        currentUser = null; db = {}; active = null; activeSub = null;
+        stopRealtime(); currentUser = null; db = {}; pendingChanges = []; supabaseConnected = false; active = null; activeSub = null;
         document.getElementById('auth-screen').style.display = 'flex';
         document.getElementById('app-screen').style.display = 'none';
         document.getElementById('auth-email').value = '';
@@ -514,16 +850,22 @@
     function showAuthMsg(msg) { document.getElementById('auth-msg').textContent = msg; }
 
     async function handleAuthSuccess(user) {
+        if (currentUser?.id === user.id) return;
         currentUser = user;
+        db = JSON.parse(localStorage.getItem(userDataKey()) || '{}');
+        pendingChanges = JSON.parse(localStorage.getItem(queueKey()) || '[]');
         document.getElementById('user-email').textContent = user.email;
         document.getElementById('auth-screen').style.display = 'none';
         document.getElementById('app-screen').style.display = 'block';
-        supabaseConnected = await loadFromCloud();
+        supabaseConnected = pendingChanges.length ? navigator.onLine : await loadFromCloud();
+        if (pendingChanges.length) syncStatus(`${pendingChanges.length} cambios pendientes guardados en este navegador`);
         if (supabaseConnected) subscribeToRealtime();
         else console.warn('⚠️ Modo offline');
-        if (supabaseConnected && Object.keys(db).length === 0) await migrateFromLocalStorage();
+        active = Object.hasOwn(db,'Luis') ? 'Luis' : Object.keys(db)[0] || null;
+        activeSub = null;
         renderAccounts(); renderSubAccounts(); if (active) renderLedger();
-        window.addEventListener('online', () => syncPendingQueue());
+        if (pendingChanges.length && navigator.onLine) await syncPendingQueue();
+        sync();
     }
 
     // Guardar nueva contraseña tras recuperación
@@ -560,81 +902,85 @@
     window.closeHelp = (e) => { if (e.target === document.getElementById('modal-help')) document.getElementById('modal-help').classList.remove('open'); }
 
     // === DATA ===
-    async function loadFromCloud() {
+    async function loadFromCloud(strict = false) {
+        if (!currentUser) return false;
+        if (pendingChanges.length) { if (strict) throw new Error('Sincroniza los cambios pendientes primero.'); return false; }
+        const owner = currentUser.id, revision = dataRevision;
         try {
-            if (!currentUser) return false;
-            const { data, error } = await supabase.from('movimientos').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending: false });
-            if (error) { console.warn('⚠️ Error cargando:', error.message); return false; }
-            db = {};
-            data.forEach(row => {
-                if (!db[row.account]) db[row.account] = { movimientos: [] };
-                db[row.account].movimientos.push({ id: row.id, fecha: row.fecha, concepto: row.concepto, importe: row.importe, subcuenta: row.subcuenta, _ts: row.updated_at });
-            });
-            lastSyncTime = Date.now();
+            const next = Object.create(null);
+            for (let offset = 0; ; offset += 500) {
+                const {data, error} = await supabase.from('movimientos').select('*').eq('user_id', owner).order('id').range(offset, offset + 499);
+                if (error) throw error;
+                if (currentUser?.id !== owner) return false;
+                for (const row of data) {
+                    if (!Object.hasOwn(next, row.account)) next[row.account] = {movimientos:[]};
+                    next[row.account].movimientos.push({id:row.id, fecha:row.fecha || '', concepto:row.concepto, importe:Number(row.importe), subcuenta:row.subcuenta || null, _ts:row.updated_at});
+                }
+                if (data.length < 500) break;
+            }
+            if (pendingChanges.length || dataRevision !== revision || currentUser?.id !== owner) return false;
+            db = next; persistData(); lastSyncTime = Date.now(); supabaseConnected = true;
+            syncStatus('Sincronizado con la nube · ' + new Date().toLocaleTimeString('es-MX', {hour:'2-digit',minute:'2-digit'}));
             return true;
-        } catch (e) {
-            db = JSON.parse(localStorage.getItem('qwenlia_data')) || {};
+        } catch(e) {
+            supabaseConnected = false;
+            syncStatus('Sin conexión · copia local conservada');
+            if (strict) throw new Error('No se pudo cargar la nube: ' + e.message);
             return false;
         }
     }
-
+    async function sendChange(item) {
+        const {movimiento:m, account, action} = item;
+        const payload = {id:m.id, user_id:currentUser.id, account, fecha:m.fecha || null, concepto:m.concepto, importe:m.importe, subcuenta:m.subcuenta || null, updated_at:new Date().toISOString(), priority:1, device:IS_IPHONE ? 'iphone' : 'desktop'};
+        const q = action === 'insert' ? supabase.from('movimientos').upsert(payload, {onConflict:'id'}) : supabase.from('movimientos').update(payload).eq('id',m.id).eq('user_id',currentUser.id);
+        const {data,error} = await q.select();
+        if (error) throw error;
+        if (!data?.length) throw new Error('El movimiento no existe o no tienes permiso para modificarlo.');
+    }
     async function pushToCloud(movimiento, account, action, isPriority = false) {
-        if (!supabaseConnected || !currentUser) { localStorage.setItem('qwenlia_data', JSON.stringify(db)); return; }
-        const payload = { user_id: currentUser.id, account, fecha: movimiento.fecha, concepto: movimiento.concepto, importe: movimiento.importe, subcuenta: movimiento.subcuenta || null, updated_at: new Date().toISOString(), priority: isPriority ? DEVICE_PRIORITY : 1, device: IS_IPHONE ? 'iphone' : 'desktop' };
-        try {
-            if (action === 'insert') { const { data, error } = await supabase.from('movimientos').insert(payload).select(); if (error) throw error; movimiento.id = data[0].id; }
-            else {
-                if (String(movimiento.id).startsWith('temp_')) throw new Error('El movimiento aún no se ha sincronizado con la nube');
-                const q = action === 'update'
-                    ? supabase.from('movimientos').update(payload).eq('id', movimiento.id)
-                    : supabase.from('movimientos').delete().eq('id', movimiento.id);
-                const { error } = await q;
-                if (error) throw error;
-            }
-            localStorage.setItem('qwenlia_data', JSON.stringify(db));
-        } catch (e) {
-            pendingChanges.push({ movimiento, account, action, isPriority, ts: Date.now() });
-            localStorage.setItem('qwenlia_data', JSON.stringify(db));
-            alert('⚠️ No se pudo guardar el cambio en la nube:\n' + (e.message || e) + '\n\nSe reintentará al recuperar la conexión. Si recargas la app antes, el cambio se perderá.');
-        }
+        if (action === 'delete') throw new Error('Usa el borrado protegido.');
+        // Queue first, using a stable UUID so retries do not duplicate an insert.
+        const item = {movimiento:structuredClone(movimiento),account,action,isPriority,ts:Date.now()};
+        dataRevision++; pendingChanges.push(item); persistQueue(); persistData();
+        await syncPendingQueue();
     }
-
+    let realtimeChannel = null, realtimeTimer = null;
+    function stopRealtime() {
+        if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+        clearInterval(realtimeTimer); realtimeChannel = null; realtimeTimer = null;
+    }
     function subscribeToRealtime() {
-        try {
-            supabase.channel('qwenlia_sync')
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'movimientos', filter: `user_id=eq.${currentUser.id}` }, async payload => {
-                    if ((payload.new?.priority || 0) >= DEVICE_PRIORITY || new Date(payload.new?.updated_at).getTime() > lastSyncTime) {
-                        await loadFromCloud(); renderAccounts(); renderSubAccounts(); if (active) renderLedger();
-                    }
-                })
-                .subscribe(status => {
-                    if (status !== 'SUBSCRIBED') {
-                        setInterval(async () => { if (document.visibilityState === 'visible') { await loadFromCloud(); if (active) renderLedger(); } }, 30000);
-                    }
-                });
-        } catch (e) { console.warn('⚠️ Error subscribiendo:', e.message); }
+        stopRealtime();
+        const refresh = async () => {
+            if (!currentUser || dataBusy || pendingChanges.length || document.visibilityState !== 'visible') return;
+            if (await loadFromCloud()) {  sync(); }
+        };
+        realtimeChannel = supabase.channel('qwenlia_sync_' + currentUser.id).on('postgres_changes', {event:'*',schema:'public',table:'movimientos',filter:`user_id=eq.${currentUser.id}`}, refresh).subscribe();
+        realtimeTimer = setInterval(refresh, 30000);
     }
-
     async function syncPendingQueue() {
-        if (pendingChanges.length === 0 || !supabaseConnected) return;
-        for (const item of pendingChanges) await pushToCloud(item.movimiento, item.account, item.action, item.isPriority);
-        pendingChanges = []; await loadFromCloud(); renderAccounts(); renderSubAccounts(); if (active) renderLedger();
-    }
-
-    async function migrateFromLocalStorage() {
-        const oldData = JSON.parse(localStorage.getItem('clau_lia_v2_pro')) || JSON.parse(localStorage.getItem('qwenlia_data'));
-        if (!oldData || !supabaseConnected) return;
-        for (const [acc, data] of Object.entries(oldData)) {
-            for (const m of data.movimientos) {
-                await supabase.from('movimientos').insert({ user_id: currentUser.id, account: acc, fecha: m.fecha, concepto: m.concepto, importe: m.importe, subcuenta: m.subcuenta, updated_at: new Date().toISOString(), priority: 1, device: 'migration' });
+        if (dataBusy || !currentUser || !navigator.onLine) return;
+        dataBusy = true; document.getElementById('app-screen').inert=true;
+        try {
+            while (pendingChanges.length) {
+                await sendChange(pendingChanges[0]);
+                pendingChanges.shift(); persistQueue();
             }
-        }
-        await loadFromCloud(); renderAccounts(); renderSubAccounts(); if (active) renderLedger();
+            persistData(); supabaseConnected = true;
+            syncStatus('Todos los cambios están sincronizados');
+        } catch(e) {
+            supabaseConnected = false;
+            syncStatus(`${pendingChanges.length} cambios pendientes · conservados en este navegador`);
+            safety?.notify('No se pudo sincronizar: ' + e.message + '. Puedes reintentar sin volver a registrar el movimiento.');
+        } finally { dataBusy = false; document.getElementById('app-screen').inert=false; }
     }
+    window.retrySync = async () => { await syncPendingQueue(); if (!pendingChanges.length) { await loadFromCloud();  sync(); subscribeToRealtime(); } };
+    window.addEventListener('online', () => window.retrySync());
+    window.addEventListener('offline', () => syncStatus('Sin conexión · conserva abierto este navegador'));
 
     // === UI ===
     window.toggleTheme = () => document.body.classList.toggle('dark');
-    window.sync = () => { localStorage.setItem('qwenlia_data', JSON.stringify(db)); document.getElementById('btn-export').style.display = active ? 'inline-block' : 'none'; document.getElementById('btn-respaldo').style.display = active ? 'inline-block' : 'none'; renderAccounts(); renderSubAccounts(); if (active) renderLedger(); }
+    window.sync = () => { persistData(); document.getElementById('btn-export').style.display = active ? 'inline-block' : 'none'; document.getElementById('btn-respaldo').style.display = active ? 'inline-block' : 'none'; renderAccounts(); renderSubAccounts(); if (active) renderLedger(); }
 
     window.onSubSelectChange = function(val) {
         activeSub = val || null; activeMonth = null; currentPage = 1;
@@ -658,10 +1004,10 @@
         const btnAddSub = document.getElementById('btn-add-sub');
         if (btnAddSub) btnAddSub.style.display = active ? 'inline-block' : 'none';
         Object.keys(db).forEach(name => {
-            const saldo = db[name].movimientos.reduce((a, b) => a + Number(b.importe), 0);
+            const saldo = sumMoney(db[name].movimientos);
             const btn = document.createElement('button');
             btn.className = `acct-btn ${active === name ? 'active' : ''}`;
-            btn.innerHTML = `${name} ($${saldo.toFixed(0)}) <span class="rename-btn" onclick="event.stopPropagation(); renameAccount('${name}')">✏️</span>`;
+            btn.innerHTML = `${esc(name)} ($${saldo.toFixed(2)}) <span class="rename-btn" onclick="event.stopPropagation(); renameAccount(${jsArg(name)})">✏️</span>`;
             btn.onclick = () => { active = name; activeSub = null; sync(); };
             bar.appendChild(btn);
         });
@@ -679,23 +1025,23 @@
         row.style.display = 'flex';
         sel.innerHTML = '<option value="">— Todas las subcuentas —</option>';
         subs.forEach(sub => {
-            const saldo = movs.filter(m => m.subcuenta === sub).reduce((a, b) => a + Number(b.importe), 0);
+            const saldo = sumMoney(movs.filter(m => m.subcuenta === sub));
             const opt = document.createElement('option');
-            opt.value = sub; opt.textContent = `${sub}  ($${saldo.toFixed(0)})`;
+            opt.value = sub; opt.textContent = `${sub}  ($${saldo.toFixed(2)})`;
             if (activeSub === sub) opt.selected = true;
             sel.appendChild(opt);
         });
         if (!activeSub) sel.value = '';
         list.innerHTML = '';
         subs.forEach(sub => {
-            const saldo = movs.filter(m => m.subcuenta === sub).reduce((a, b) => a + Number(b.importe), 0);
+            const saldo = sumMoney(movs.filter(m => m.subcuenta === sub));
             const count = movs.filter(m => m.subcuenta === sub).length;
             const div = document.createElement('div');
             div.className = 'sub-manage-item'; div.dataset.sub = sub;
-            div.innerHTML = `<span><strong>${sub}</strong> <small style="color:#888">${count} mov · $${saldo.toFixed(0)}</small></span>
+            div.innerHTML = `<span><strong>${esc(sub)}</strong> <small style="color:#888">${count} mov · $${saldo.toFixed(2)}</small></span>
                 <div class="sub-manage-actions">
-                    <button class="sub-manage-btn" onclick="renameSubaccount('${sub}')" title="Renombrar">✏️</button>
-                    <button class="sub-manage-btn" style="color:var(--red)" onclick="deleteSubaccount('${sub}')" title="Eliminar">🗑️</button>
+                    <button class="sub-manage-btn" onclick="renameSubaccount(${jsArg(sub)})" title="Renombrar">✏️</button>
+                    <button class="sub-manage-btn" style="color:var(--red)" onclick="deleteSubaccount(${jsArg(sub)})" title="Eliminar">🗑️</button>
                 </div>`;
             list.appendChild(div);
         });
@@ -725,8 +1071,7 @@
         } else {
             document.getElementById('saldo-label').innerText = 'SALDO TOTAL EN CUENTA';
         }
-        let ing = 0, egr = 0;
-        base.forEach(m => { if (m.importe > 0) ing += m.importe; else egr += m.importe; });
+        const ing=sumMoney(base.filter(m=>Number(m.importe)>0)), egr=sumMoney(base.filter(m=>Number(m.importe)<0));
         document.getElementById('saldo-total').innerText = `$${(ing + egr).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
         document.getElementById('kpi-ing').innerText = `+$${ing.toLocaleString()}`;
         document.getElementById('kpi-egr').innerText = `-$${Math.abs(egr).toLocaleString()}`;
@@ -783,8 +1128,8 @@
         } else { pagEl.style.display = 'none'; }
         const body = document.getElementById('ledger'); body.innerHTML = '';
         page.forEach(m => {
-            const tag = m.subcuenta ? `<span class="tag-sub">${m.subcuenta}</span>` : '';
-            body.innerHTML += `<tr><td style="color:#888; font-size:0.8rem">${m.fecha}</td><td style="font-weight:600">${tag}${m.concepto}</td><td style="text-align:right; color:${m.importe >= 0 ? 'var(--green)' : 'var(--red)'}; font-family:monospace">$${m.importe.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td><span onclick="window.edit('${m.id}')" style="cursor:pointer;margin-right:8px">✏️</span><span onclick="window.deleteMovement('${m.id}')" style="cursor:pointer;color:var(--red)">🗑️</span></td></tr>`;
+            const tag = m.subcuenta ? `<span class="tag-sub">${esc(m.subcuenta)}</span>` : '';
+            body.innerHTML += `<tr><td style="color:#888; font-size:0.8rem">${m.fecha}</td><td style="font-weight:600">${tag}${esc(m.concepto)}</td><td style="text-align:right; color:${m.importe >= 0 ? 'var(--green)' : 'var(--red)'}; font-family:monospace">$${m.importe.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td><span onclick="window.edit('${m.id}')" style="cursor:pointer;margin-right:8px">✏️</span><span onclick="window.deleteMovement('${m.id}')" style="cursor:pointer;color:var(--red)">🗑️</span></td></tr>`;
         });
     }
 
@@ -801,6 +1146,7 @@
         renderLedger(); document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    window.renderLedger = renderLedger;
     // === CSV ===
     function parseCSVLine(text, separator) {
         const result = []; let current = ''; let inQuotes = false;
@@ -814,61 +1160,17 @@
         return result.map(val => val.trim().replace(/^"|"$/g, ''));
     }
 
-    window.importCSV = async function(e) {
-        if (!active) return alert("Selecciona una categoría primero");
-        const file = e.target.files[0];
-        const subName = file.name.replace(/\.csv$/i, '').substring(0, 40);
-        if (db[active].movimientos.some(m => m.subcuenta === subName) &&
-            !confirm(`La subcuenta "${subName}" ya existe. Los movimientos del CSV se AGREGARÁN a ella.\n¿Continuar?`)) { e.target.value = ''; return; }
-        const reader = new FileReader();
-        reader.onload = async (ev) => {
-            const content = ev.target.result.replace(/^\ufeff/, "").replace(/\r/g, "");
-            const lines = content.split("\n").filter(l => l.trim() !== "");
-            if (lines.length < 2) return;
-            const separator = lines[0].includes(';') ? ';' : ',';
-            const headers = parseCSVLine(lines[0], separator).map(h => h.toLowerCase());
-            const iF = headers.findIndex(h => h.includes("date") || h.includes("fecha"));
-            const iN = headers.findIndex(h => h.includes("note") || h.includes("concepto") || h.includes("descripcion"));
-            const iInc = headers.findIndex(h => h.includes("income") || h.includes("ingreso") || h.includes("abono"));
-            const iExp = headers.findIndex(h => h.includes("expense") || h.includes("egreso") || h.includes("retiro"));
-            let count = 0, skipped = 0;
-            for (let i = 1; i < lines.length; i++) {
-                const line = lines[i].trim(); if (!line) continue;
-                const c = parseCSVLine(line, separator);
-                if (!c[iF] || !c[iN]) { skipped++; continue; }
-                let fechaRaw = c[iF], fecha = fechaRaw;
-                if (fechaRaw.includes('/')) {
-                    const parts = fechaRaw.split('/');
-                    if (parts.length === 3) fecha = `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
-                } else if (fechaRaw.includes('-') && !fechaRaw.substring(0,4).match(/^\d{4}$/)) {
-                    const parts = fechaRaw.split('-');
-                    if (parts.length === 3) fecha = `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
-                } else if (!fechaRaw.includes('-') && fechaRaw.length === 8) {
-                    fecha = `${fechaRaw.substring(0,4)}-${fechaRaw.substring(4,6)}-${fechaRaw.substring(6,8)}`;
-                }
-                let m = 0;
-                if (iInc !== -1 && iExp !== -1 && c[iInc] && c[iExp]) m = (parseFloat(c[iInc].replace(/[^0-9.-]/g, '')) || 0) - (parseFloat(c[iExp].replace(/[^0-9.-]/g, '')) || 0);
-                if (!isNaN(m) && m !== 0) {
-                    db[active].movimientos.push({ id: 'temp_' + Date.now() + '_' + i, fecha, concepto: c[iN] || "Carga CSV", importe: m, subcuenta: subName });
-                    await pushToCloud(db[active].movimientos[db[active].movimientos.length - 1], active, 'insert', IS_IPHONE);
-                    count++;
-                } else { skipped++; }
-            }
-            e.target.value = '';
-            renderSubAccounts(); sync();
-            alert(`✅ Importados: ${count} en "${subName}"\n⏭️ Saltadas: ${skipped}`);
-        };
-        reader.readAsText(file);
-    }
-
     // === CRUD ===
     window.save = async function() {
+        if (dataBusy || safety?.busy) return;
+        try {
         if (!active) return alert("⚠️ Primero selecciona una categoría");
         if (!db[active]) db[active] = { movimientos: [] };
         const f = document.getElementById('f-fecha').value, n = document.getElementById('f-nota').value, m = parseFloat(document.getElementById('f-monto').value), id = document.getElementById('edit-id').value;
         if (!f || !n || isNaN(m)) return alert("Datos incompletos");
         if (!id && !activeSub && !confirm('No hay subcuenta seleccionada: el movimiento se guardará en "Manual".\n¿Continuar?')) return;
         const subVal = activeSub || (id && db[active].movimientos.find(x => x.id === id) ? db[active].movimientos.find(x => x.id === id).subcuenta : 'Manual');
+        safety.checkpoint('Antes de guardar o editar');
         if (id) {
             const i = db[active].movimientos.findIndex(x => x.id === id);
             if (i === -1) return alert("Movimiento no encontrado");
@@ -876,12 +1178,13 @@
             db[active].movimientos[i] = updated;
             await pushToCloud(updated, active, 'update', IS_IPHONE);
         } else {
-            const newMov = { id: 'temp_' + Date.now(), fecha: f, concepto: n, importe: m, subcuenta: subVal };
+            const newMov = { id: crypto.randomUUID(), fecha: f, concepto: n, importe: m, subcuenta: subVal };
             db[active].movimientos.push(newMov);
             await pushToCloud(newMov, active, 'insert', IS_IPHONE);
         }
         document.getElementById('f-nota').value = ''; document.getElementById('f-monto').value = ''; document.getElementById('edit-id').value = '';
         sync();
+        } catch(e) { safety.notify('No se guardó el cambio: ' + e.message); }
     }
 
     // === MODAL HELPER ===
@@ -908,42 +1211,23 @@
     window.modalCancel = function(e) { if (e.target === document.getElementById('modal-overlay')) modalClose(); }
 
     window.addAccount = async function() {
+        if (dataBusy || safety?.busy) return;
         const n = await openModal('Nombre de la nueva categoría');
         if (n && !db[n]) { db[n] = { movimientos: [] }; active = n; activeSub = null; sync(); }
         else if (n && db[n]) alert('Ya existe una categoría con ese nombre.');
     }
     window.addSubAccount = async function() {
+        if (dataBusy || safety?.busy) return;
         if (!active) return alert('Primero selecciona una categoría');
         const n = await openModal('Nombre de la nueva subcuenta');
         if (!n) return;
         const exists = db[active].movimientos.some(m => m.subcuenta === n);
         if (exists) return alert('Ya existe esa subcuenta.');
         const today = new Date().toISOString().split('T')[0];
-        const mov = { id: 'temp_' + Date.now(), fecha: today, concepto: '(Subcuenta creada)', importe: 0, subcuenta: n };
+        const mov = { id: crypto.randomUUID(), fecha: today, concepto: '(Subcuenta creada)', importe: 0, subcuenta: n };
         db[active].movimientos.push(mov);
         await pushToCloud(mov, active, 'insert', IS_IPHONE);
         activeSub = n; sync();
-    }
-    window.deleteAccount = async function() {
-        if(confirm("¿Eliminar cuenta y todos sus movimientos?")) {
-            if(supabaseConnected && currentUser) {
-                const { error } = await supabase.from('movimientos').delete().eq('user_id', currentUser.id).eq('account', active);
-                if (error) return alert('⚠️ No se pudo eliminar en la nube: ' + error.message);
-            }
-            delete db[active]; active = null; activeSub = null; sync(); location.reload();
-        }
-    }
-    window.deleteMovement = async function(id) {
-        if (!confirm("¿Eliminar este movimiento?")) return;
-        if (!active || !db[active]) return;
-        const index = db[active].movimientos.findIndex(m => m.id === id);
-        if (index === -1) return;
-        if (supabaseConnected && currentUser) {
-            if (String(id).startsWith('temp_')) return alert('⚠️ Este movimiento aún no se sincroniza. Espera un momento e inténtalo de nuevo.');
-            const { error } = await supabase.from('movimientos').delete().eq('id', id);
-            if (error) return alert('⚠️ No se pudo eliminar en la nube: ' + error.message);
-        }
-        db[active].movimientos.splice(index, 1); sync();
     }
     window.edit = function(id) {
         if (!active || !db[active]) return;
@@ -959,6 +1243,7 @@
         currentPage = 1; renderLedger();
     }
     window.renameAccount = async function(oldName) {
+        if (dataBusy || pendingChanges.length || !supabaseConnected) return safety.notify('Sincroniza los pendientes antes de renombrar.');
         if (!db[oldName]) return;
         const newName = await openModal('Renombrar categoría', oldName);
         if (!newName || newName === oldName) return;
@@ -972,9 +1257,11 @@
         activeSub = null; sync();
     }
     window.renameSubaccount = async function(oldSub) {
+        if (dataBusy || pendingChanges.length || !supabaseConnected) return safety.notify('Sincroniza los pendientes antes de renombrar.');
+        const originAccount = active;
         if (!active || !db[active]) return;
         const newSub = await openModal('Renombrar subcuenta', oldSub);
-        if (!newSub || newSub === oldSub) return;
+        if (!newSub || newSub === oldSub || active !== originAccount) return;
         if (db[active].movimientos.some(m => m.subcuenta === newSub))
             return alert(`Ya existe una subcuenta llamada "${newSub}". Elige otro nombre para no mezclar sus movimientos.`);
         if(supabaseConnected && currentUser) {
@@ -984,22 +1271,8 @@
         db[active].movimientos.forEach(m => { if (m.subcuenta === oldSub) m.subcuenta = newSub; });
         if (activeSub === oldSub) activeSub = newSub;
         renderSubAccounts(); renderLedger();
-        localStorage.setItem('qwenlia_data', JSON.stringify(db));
+        persistData();
     }
-    window.deleteSubaccount = async function(sub) {
-        if (!active || !db[active]) return;
-        const movs = db[active].movimientos.filter(m => m.subcuenta === sub);
-        if (!confirm(`¿Eliminar la subcuenta "${sub}" y sus ${movs.length} movimiento(s)?`)) return;
-        if (supabaseConnected && currentUser) {
-            const { error } = await supabase.from('movimientos').delete().eq('user_id', currentUser.id).eq('account', active).eq('subcuenta', sub);
-            if (error) return alert('⚠️ No se pudo eliminar en la nube: ' + error.message);
-        }
-        db[active].movimientos = db[active].movimientos.filter(m => m.subcuenta !== sub);
-        if (activeSub === sub) activeSub = null;
-        localStorage.setItem('qwenlia_data', JSON.stringify(db));
-        renderSubAccounts(); renderLedger();
-    }
-
     // === RESPALDO EXCEL (.xlsx con formato y fórmulas) ===
     // Construye un libro con una hoja por subcuenta. Función pura: recibe ExcelJS y los datos.
     function buildRespaldoWorkbook(ExcelJS, categoria, subcuentas, movsPorSub, fechaExport, opts = {}) {
@@ -1025,7 +1298,7 @@
         subcuentas.forEach(sub => {
             // Orden cronológico ascendente; estable dentro del mismo día. Omite marcadores de 0 ("Subcuenta creada").
             const movs = (movsPorSub[sub] || [])
-                .filter(m => m.fecha && Number(m.importe) !== 0)
+                .filter(m => m.fecha)
                 .map((m, i) => ({ ...m, _i: i }))
                 .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a._i - b._i));
             const ws = wb.addWorksheet(sheetName(opts.prefijo ? opts.prefijo(categoria, sub) : sub), { views: [{ state: 'frozen', ySplit: 4 }] });
@@ -1106,7 +1379,7 @@
             : [...new Set(movs.map(m => m.subcuenta || ''))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
         const porSub = {};
         subs.forEach(s => porSub[s] = movs.filter(m => (m.subcuenta || '') === s));
-        if (!subs.some(s => porSub[s].some(m => Number(m.importe) !== 0))) return alert('No hay movimientos para exportar');
+        if (!subs.some(s => porSub[s].length > 0)) return alert('No hay movimientos para exportar');
         const btn = document.getElementById('btn-respaldo');
         const txt = btn.textContent; btn.textContent = '⏳ Generando…'; btn.disabled = true;
         try {
@@ -1140,7 +1413,7 @@
             const subs = [...new Set(movs.map(m => m.subcuenta || ''))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
             const porSub = {};
             subs.forEach(s => porSub[s] = movs.filter(m => (m.subcuenta || '') === s));
-            if (subs.some(s => porSub[s].some(m => Number(m.importe) !== 0))) hayMovs = true;
+            if (subs.some(s => porSub[s].length > 0)) hayMovs = true;
             porCat[cat] = { subs, porSub };
         });
         if (!hayMovs) return alert('No hay movimientos para exportar');
@@ -1176,7 +1449,7 @@
     // === EXPORT ===
     window.exportToExcel = function() {
         if (!active || !db[active]) return alert("Selecciona una cuenta primero");
-        let data = db[active].movimientos;
+        let data = [...db[active].movimientos];
         if (activeSub) data = data.filter(m => m.subcuenta === activeSub);
         if (data.length === 0) return alert("No hay datos para exportar");
         data.sort((a,b) => sortDesc ? new Date(b.fecha) - new Date(a.fecha) : new Date(a.fecha) - new Date(b.fecha));
@@ -1186,9 +1459,9 @@
             const subcuenta = `"${(m.subcuenta || '').replace(/"/g, '""')}"`;
             csv += `${m.fecha};${concepto};${m.importe};${subcuenta}\n`;
         });
-        const total = data.reduce((sum, m) => sum + m.importe, 0);
-        const ingresos = data.filter(m => m.importe > 0).reduce((sum, m) => sum + m.importe, 0);
-        const egresos = Math.abs(data.filter(m => m.importe < 0).reduce((sum, m) => sum + m.importe, 0));
+        const total = sumMoney(data);
+        const ingresos = sumMoney(data.filter(m=>m.importe>0));
+        const egresos = Math.abs(sumMoney(data.filter(m=>m.importe<0)));
         csv += `\n;;INGRESOS;${ingresos}\n;;EGRESOS;${egresos}\n;;TOTAL;${total}\n`;
         const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -1198,6 +1471,19 @@
         document.body.appendChild(link); link.click(); document.body.removeChild(link);
         URL.revokeObjectURL(url);
     }
+
+    window.resetSearch = () => {currentPage=1;renderLedger();};
+    window.clearSearch = () => {document.getElementById('search-box').value='';resetSearch();};
+    safety = installSafety({
+        state:()=>({db,active,sub:activeSub,user:currentUser,connected:supabaseConnected,pending:pendingChanges.length}),
+        cloud:supabase, refresh:()=>loadFromCloud(true),
+        render:()=>{if(!db[active]){active=Object.keys(db)[0]||null;activeSub=null;}sync();if(!active){document.getElementById('summary-view').style.display='none';document.getElementById('table-section').style.display='none';}},
+        money:n=>Number(n).toLocaleString('es-MX',{style:'currency',currency:'MXN'}),
+        lock:value=>{dataBusy=value;document.getElementById('app-screen').inert=value;}
+    });
+    window.__qwenSafe = true;
+
 </script>
 </body>
 </html>
+
