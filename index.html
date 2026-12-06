@@ -510,6 +510,18 @@ function movementsFromRows(rows, fallbackSub = null) {
 
 
 const TABLE = 'movimientos';
+// --- Almacenamiento local con límite (localStorage ~5 MB) ---
+// Antes, al llenarse el navegador, localStorage.setItem fallaba y la app se
+// detenía: no cargaba la nube, no guardaba ni importaba. Ahora la copia local es
+// opcional y las copias de recuperación NUNCA se borran solas: si no caben, se
+// descargan en JSON. Solo el usuario las libera desde «Copias de recuperación».
+const isQuotaError = e => !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014 || /quota|exceed/i.test(e.message || ''));
+function readRecoveryList(key) { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+// setItem que devuelve false si no hay espacio, en lugar de detener la app.
+function safeSetItem(key, value) {
+    try { localStorage.setItem(key, value); return true; }
+    catch (e) { if (isQuotaError(e)) return false; throw e; }
+}
 function installSafety(bridge) {
     const state = bridge.state;
     const $ = id => document.getElementById(id);
@@ -517,12 +529,16 @@ function installSafety(bridge) {
     let busy = false;
     let preview = null;
     function notify(text) { $('operation-status').textContent = text; }
-    function snapshots() { return JSON.parse(localStorage.getItem(storageKey()) || '[]'); }
-    function checkpoint(reason) {
-        // Fail closed: a write or delete cannot start if its recovery copy cannot be saved.
+    function snapshots() { return readRecoveryList(storageKey()); }
+    // Guarda una copia antes de escribir. No descarta copias anteriores: si no
+    // cabe, la descarga en JSON (si fallbackDownload) y la operación continúa.
+    function checkpoint(reason, fallbackDownload = true) {
         const entry = { id: crypto.randomUUID(), date: new Date().toISOString(), reason, db: structuredClone(state().db) };
-        const list = [entry, ...snapshots()].slice(0, 15);
-        localStorage.setItem(storageKey(), JSON.stringify(list));
+        entry.stored = safeSetItem(storageKey(), JSON.stringify([entry, ...snapshots()]));
+        if (!entry.stored && fallbackDownload) {
+            download({ app:'QwenLIA', exported:entry.date, reason, db:entry.db }, 'QwenLIA_copia_' + entry.date.slice(0,10) + '.json');
+            notify('El navegador no tiene espacio para otra copia de recuperación: se descargó en JSON. Consérvala.');
+        }
         return entry;
     }
     function download(data, name) {
@@ -669,7 +685,7 @@ function installSafety(bridge) {
                 const fingerprint = rows => JSON.stringify(rows.map(m => [m.id, movementKey(account, m)]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))));
                 if (fingerprint(fresh) !== fingerprint(affected)) { bridge.render(); throw new Error('Los datos cambiaron en otro dispositivo. Revisa de nuevo antes de borrar.'); }
                 if (fresh.length > 300) throw new Error('Este borrado admite hasta 300 movimientos. Descarga el respaldo y borra una subcuenta a la vez.');
-                const copy = checkpoint('Antes de borrar ' + scope);
+                const copy = checkpoint('Antes de borrar ' + scope, false);
                 download({ app:'QwenLIA', exported:copy.date, db:copy.db }, 'QwenLIA_antes_de_borrar_' + copy.date.slice(0,10) + '.json');
                 let query = bridge.cloud.from(TABLE).delete().eq('user_id', s.user.id).eq('account', account).in('id', fresh.map(m => m.id));
                 // Conditional delete: a record edited on another device after
@@ -703,6 +719,16 @@ function installSafety(bridge) {
                 save.onclick = () => download({app:'QwenLIA', db:copy.db}, 'QwenLIA_copia_' + copy.date.slice(0,10) + '.json');
                 row.append(text, restore, save); body.append(row);
             }
+            if (copies.length) {
+                const free = document.createElement('button'); free.className = 'btn danger';
+                free.textContent = 'Descargar todas y liberar espacio';
+                free.onclick = () => {
+                    download({ app:'QwenLIA', exported:new Date().toISOString(), copias:copies }, 'QwenLIA_copias_recuperacion_' + new Date().toISOString().slice(0,10) + '.json');
+                    if (!confirm('Se descargó un archivo con las ' + copies.length + ' copias. Verifica que esté en Descargas.\n¿Borrarlas de este navegador para liberar espacio?')) return;
+                    localStorage.removeItem(storageKey()); dialog.close(); notify('Copias de recuperación liberadas. El archivo descargado las conserva.');
+                };
+                body.append(free);
+            }
             open('Copias de recuperación', body, () => dialog.close(), 'Cerrar');
         } catch(e) { notify(e.message); }
     };
@@ -721,8 +747,15 @@ function installSafety(bridge) {
     const queueKey = () => 'qwenlia_pending_' + currentUser?.id;
     let dataRevision = 0;
     const sumMoney = rows => rows.reduce((n,m)=>n+Math.round(Number(m.importe)*100),0)/100;
-    function persistData() { if (currentUser) localStorage.setItem(userDataKey(), JSON.stringify(db)); }
-    function persistQueue() { if (currentUser) localStorage.setItem(queueKey(), JSON.stringify(pendingChanges)); }
+    let storageWarned = false;
+    function storageFull(what) {
+        if (storageWarned) return; storageWarned = true;
+        const msg = `El navegador no tiene espacio para guardar ${what}. Los datos siguen en la nube; libera espacio o usa 💾 Respaldo.`;
+        console.warn(msg); safety?.notify(msg);
+    }
+    // La copia local es solo caché: si no cabe, la app sigue funcionando con la nube.
+    function persistData() { if (currentUser && !safeSetItem(userDataKey(), JSON.stringify(db))) { try { localStorage.removeItem(userDataKey()); } catch {} storageFull('la copia local'); } }
+    function persistQueue() { if (currentUser && !safeSetItem(queueKey(), JSON.stringify(pendingChanges))) storageFull('los cambios pendientes (no cierres esta pestaña hasta sincronizar)'); }
     function syncStatus(text) { document.getElementById('sync-status').textContent = text; }
 
 
@@ -852,8 +885,8 @@ function installSafety(bridge) {
     async function handleAuthSuccess(user) {
         if (currentUser?.id === user.id) return;
         currentUser = user;
-        db = JSON.parse(localStorage.getItem(userDataKey()) || '{}');
-        pendingChanges = JSON.parse(localStorage.getItem(queueKey()) || '[]');
+        try { db = JSON.parse(localStorage.getItem(userDataKey()) || '{}'); } catch { db = {}; }
+        try { pendingChanges = JSON.parse(localStorage.getItem(queueKey()) || '[]'); } catch { pendingChanges = []; }
         document.getElementById('user-email').textContent = user.email;
         document.getElementById('auth-screen').style.display = 'none';
         document.getElementById('app-screen').style.display = 'block';
@@ -1170,7 +1203,7 @@ function installSafety(bridge) {
         if (!f || !n || isNaN(m)) return alert("Datos incompletos");
         if (!id && !activeSub && !confirm('No hay subcuenta seleccionada: el movimiento se guardará en "Manual".\n¿Continuar?')) return;
         const subVal = activeSub || (id && db[active].movimientos.find(x => x.id === id) ? db[active].movimientos.find(x => x.id === id).subcuenta : 'Manual');
-        safety.checkpoint('Antes de guardar o editar');
+        safety.checkpoint('Antes de guardar o editar', false);
         if (id) {
             const i = db[active].movimientos.findIndex(x => x.id === id);
             if (i === -1) return alert("Movimiento no encontrado");
@@ -1486,4 +1519,3 @@ function installSafety(bridge) {
 </script>
 </body>
 </html>
-
