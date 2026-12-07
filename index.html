@@ -15,10 +15,12 @@
         :root {
             --bg: #f4f4f9; --text: #333; --accent: #e8a020;
             --card: #ffffff; --line: #ddd; --green: #27ae60; --red: #c0392b;
+            --subs-bg: #FFF8E6; --subs-border: #E8C97A;
         }
         body.dark {
             --bg: #0d0d1a; --text: #e8e4da; --accent: #e8a020;
             --card: #1a1a2e; --line: #2e2e42; --green: #4ade80; --red: #f87171;
+            --subs-bg: rgba(232,160,32,.10); --subs-border: rgba(232,160,32,.55);
         }
         *, *::before, *::after { box-sizing: border-box; }
         html, body { overflow-x: hidden; max-width: 100%; }
@@ -171,6 +173,19 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
   .kpi-grid { grid-template-columns: 1fr; gap: 4px; }
   .kpi-val { font-size: .95rem; }
 }
+
+/* División Cuentas / Subcuentas (2026-12-07): a simple vista, dos zonas distintas.
+   Cuentas: tarjeta oscura actual. Subcuentas: panel crema/dorado, distinto fondo
+   y borde, para que no se confundan. Funciona en modo claro y oscuro. */
+.section-label{font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 6px;display:flex;align-items:center;gap:8px;}
+.section-label::after{content:"";flex:1;height:2px;background:var(--accent);opacity:.35;border-radius:2px;}
+.accounts-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 4px;margin-bottom:0;}
+.accounts-section .account-bar{padding:4px 0 6px;margin-bottom:0;}
+.section-divider{height:4px;border:0;border-radius:2px;background:linear-gradient(90deg,var(--accent),rgba(232,160,32,.15));margin:12px 0;}
+.subs-section{background:var(--subs-bg);border:1px solid var(--subs-border);border-radius:12px;padding:10px 12px;margin-bottom:12px;}
+.subs-section .sub-chips{margin-bottom:8px;}
+.subs-section .sub-selector-row{margin-bottom:8px;}
+.subs-section .sub-manage-panel{margin-bottom:4px;}
 </style>
 </head>
 <body class="dark">
@@ -230,9 +245,14 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
 
     <div role="status" id="sync-status"></div><div role="status" id="operation-status"></div>
     <button class="btn" onclick="retrySync()" title="Volver a sincronizar con la nube">🔄 Reintentar sincronización</button>
-    <div class="account-bar" id="account-bar"></div>
-
-    <div class="focus-banner" id="focus-banner"><span id="focus-banner-text"></span><button class="btn" style="padding:6px 12px;" onclick="exitFocus()" title="Volver a ver todas las cuentas y subcuentas">👁 Mostrar todas</button></div>
+    <section class="accounts-section" aria-label="Cuentas">
+      <p class="section-label">🏦 Cuentas</p>
+      <div class="account-bar" id="account-bar"></div>
+    </section>
+    <hr class="section-divider" aria-hidden="true">
+    <section class="subs-section" aria-label="Subcuentas">
+      <p class="section-label">🗂️ Subcuentas</p>
+      <div class="focus-banner" id="focus-banner"><span id="focus-banner-text"></span><button class="btn" style="padding:6px 12px;" onclick="exitFocus()" title="Volver a ver todas las cuentas y subcuentas">👁 Mostrar todas</button></div>
     <div class="sub-chips" id="sub-chips" style="display:none" aria-label="Subcuentas"></div>
 
     <!-- Gestionar subcuentas: fila propia, SIEMPRE visible con cuenta seleccionada.
@@ -255,6 +275,7 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
     <div class="sub-manage-panel" id="sub-manage-panel">
         <div id="sub-manage-list"></div>
     </div>
+    </section>
 
     <div style="margin-bottom: 15px; display:flex; gap:10px; flex-wrap:wrap;">
         <button class="btn" style="background:var(--line); color:var(--text);" onclick="addAccount()" title="Crear una cuenta nueva (categoría)">＋ Nueva cuenta</button>
