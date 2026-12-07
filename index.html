@@ -687,12 +687,12 @@ function installSafety(bridge) {
                 if (fresh.length > 300) throw new Error('Este borrado admite hasta 300 movimientos. Descarga el respaldo y borra una subcuenta a la vez.');
                 const copy = checkpoint('Antes de borrar ' + scope, false);
                 download({ app:'QwenLIA', exported:copy.date, db:copy.db }, 'QwenLIA_antes_de_borrar_' + copy.date.slice(0,10) + '.json');
-                let query = bridge.cloud.from(TABLE).delete().eq('user_id', s.user.id).eq('account', account).in('id', fresh.map(m => m.id));
-                // Conditional delete: a record edited on another device after
-                // the fresh read stays in the cloud instead of being erased.
-                if (fresh.every(m => m._ts && /^[a-zA-Z0-9_-]+$/.test(String(m.id)))) {
-                    query = query.or(fresh.map(m => `and(id.eq.${m.id},updated_at.eq.${m._ts})`).join(','));
-                }
+                // Delete is scoped by user + account + the exact ids from the
+                // fresh read above; that fingerprint check is the concurrency
+                // guard. (Removed: a conditional .or() clause on the raw
+                // updated_at timestamps - colons, dots and a + sign - which
+                // broke the DELETE request in Safari with "Load failed".)
+                const query = bridge.cloud.from(TABLE).delete().eq('user_id', s.user.id).eq('account', account).in('id', fresh.map(m => m.id));
                 const { data, error } = await query.select('id');
                 if (error) throw new Error('No se pudo confirmar el borrado: ' + error.message + '. La copia de recuperación está guardada.');
                 await bridge.refresh(); bridge.render();
