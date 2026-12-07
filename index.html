@@ -20,7 +20,17 @@
             --bg: #0d0d1a; --text: #e8e4da; --accent: #e8a020;
             --card: #1a1a2e; --line: #2e2e42; --green: #4ade80; --red: #f87171;
         }
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { overflow-x: hidden; max-width: 100%; }
         body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; transition: 0.3s; }
+        .container { max-width: 900px; width: 100%; }
+        .nav { flex-wrap: wrap; gap: 8px; }
+        #user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45vw; }
+        .sub-manage-item { flex-wrap: wrap; gap: 6px; }
+        .sub-manage-actions { flex-wrap: wrap; }
+        .btn { max-width: 100%; overflow-wrap: anywhere; }
+        .table-wrap { max-width: 100%; }
+        .sub-manage-btn:disabled { opacity: .45; cursor: not-allowed; }
         .container { max-width: 900px; margin: 0 auto; }
         
         .nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
@@ -82,6 +92,9 @@
         .page-info { color: #888; }
 
         @media (max-width: 600px) {
+            body { padding: 10px; }
+            #saldo-total { font-size: 1.6rem; }
+            .sub-manage-item { flex-direction: column; align-items: stretch; }
             .sub-btn { padding: 5px 8px; font-size: 0.75rem; }
             .sub-bar::-webkit-scrollbar { display: none; }
             .btn-toggle-sub { font-size: 0.8rem; padding: 5px 10px; }
@@ -239,8 +252,9 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
         <label class="btn btn-import" title="Importar movimientos desde un archivo CSV a la cuenta seleccionada">
             📂 Importar CSV <input type="file" id="csv" style="display:none" onchange="importCSV(event)">
         </label>
-        <button class="btn btn-export" id="btn-export" style="display:none;" onclick="exportToExcel()" title="Exportar los movimientos visibles en CSV">📄 Exportar CSV</button>
-        <button class="btn btn-export" id="btn-respaldo" style="display:none; background:#16a085;" onclick="exportRespaldo()" title="Descargar respaldo en Excel con formato, saldo acumulado y totales">💾 Respaldo Excel</button>
+        <div style="flex-basis:100%; font-weight:700; font-size:.9rem;">📊 Respaldos en Excel — siempre visibles aquí</div>
+        <button class="btn btn-export" id="btn-export" onclick="exportToExcel()" title="Exportar los movimientos visibles en CSV">📄 Exportar CSV</button>
+        <button class="btn btn-export" id="btn-respaldo" style="background:#16a085;" onclick="exportRespaldo()" title="Descargar respaldo en Excel con formato, saldo acumulado y totales">💾 Respaldo Excel</button>
         <button class="btn btn-export" id="btn-respaldo-global" style="background:#16a085;" onclick="exportRespaldoGlobal()" title="Descargar respaldo global en Excel: todas las categorías, una hoja por categoría y subcuenta">💾 Respaldo global Excel</button>
     </div>
 
@@ -693,17 +707,28 @@ function installSafety(bridge) {
     async function requestDelete(account, sub = null, id = null) {
         if (busy || !state().db[account]) return;
         const affected = state().db[account].movimientos.filter(m => id ? m.id === id : sub ? m.subcuenta === sub : true);
-        if (!affected.length) return;
+        // Nunca fallar en silencio: una subcuenta sin movimientos en este
+        // dispositivo (p. ej. creada en otro y aún no sincronizada) antes
+        // hacía que el botón pareciera no hacer nada.
+        if (!affected.length) { notify('Esta subcuenta no tiene movimientos guardados en este dispositivo. Toca «Reintentar sincronización» y vuelve a intentarlo.'); return; }
+        // La confirmación por nombre no debe depender de acentos ni de
+        // mayúsculas: en el móvil es fácil teclear sin acento y el botón
+        // quedaba gris para siempre.
+        const normName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
         const label = id ? affected[0].concepto : sub || account;
         const scope = id ? 'este movimiento' : sub ? `la subcuenta «${sub}» de «${account}»` : `la cuenta «${account}» y TODAS sus subcuentas`;
         const expected = id ? '' : label;
         const body = panel(`<p>Se eliminará ${esc(scope)} de la nube y de tus dispositivos sincronizados.</p>
             <div class="danger-summary"><strong>${affected.length} movimiento${affected.length === 1 ? '' : 's'}</strong><br>Saldo de los movimientos: ${bridge.money(affected.reduce((n,m) => n + Number(m.importe), 0))}</div>
-            <p>Antes de borrar, se guardará una copia en este navegador y se descargará un respaldo JSON. Conserva ese archivo para recuperar desde otro dispositivo.</p>
-            ${expected ? `<label for="delete-name">Para confirmar, escribe exactamente: <b>${esc(expected)}</b></label><input id="delete-name" autocomplete="off">` : ''}
+            <p>Antes de borrar, se guardará una copia de recuperación en este navegador. La descarga del respaldo JSON es opcional.</p>
+            <label class="check-row"><input id="delete-download" type="checkbox"> Descargar respaldo JSON antes de borrar (opcional)</label>
+            ${expected ? `<label for="delete-name">Para confirmar, escribe el nombre: <b>${esc(expected)}</b></label><input id="delete-name" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><small style="color:#888">Mayúsculas, minúsculas y acentos no importan.</small>` : ''}
             <p class="muted">Cancelar conserva todos los movimientos.</p>`);
         open('Confirmar borrado', body, () => {
-            if (expected && $('delete-name').value !== expected) return;
+            if (expected && normName($('delete-name').value) !== normName(expected)) return;
+            // Leer la casilla ANTES de cerrar el diálogo; cerrarlo no borra
+            // el elemento, pero así queda claro que es opcional.
+            const wantDownload = $('delete-download') ? $('delete-download').checked : false;
             dialog.close();
             locked(async () => {
                 onlineReady(); await bridge.refresh();
@@ -713,20 +738,30 @@ function installSafety(bridge) {
                 if (fingerprint(fresh) !== fingerprint(affected)) { bridge.render(); throw new Error('Los datos cambiaron en otro dispositivo. Revisa de nuevo antes de borrar.'); }
                 if (fresh.length > 300) throw new Error('Este borrado admite hasta 300 movimientos. Descarga el respaldo y borra una subcuenta a la vez.');
                 const copy = checkpoint('Antes de borrar ' + scope, false);
-                download({ app:'QwenLIA', exported:copy.date, db:copy.db }, 'QwenLIA_antes_de_borrar_' + copy.date.slice(0,10) + '.json');
+                // La descarga del JSON es OPCIONAL: solo si la marcó el
+                // usuario. Antes se forzaba siempre y en iOS salía el
+                // aviso de guardar sin opción de decir que no.
+                if (wantDownload) download({ app:'QwenLIA', exported:copy.date, db:copy.db }, 'QwenLIA_antes_de_borrar_' + copy.date.slice(0,10) + '.json');
                 // Delete is scoped by user + account + the exact ids from the
                 // fresh read above; that fingerprint check is the concurrency
                 // guard. (Removed: a conditional .or() clause on the raw
                 // updated_at timestamps - colons, dots and a + sign - which
                 // broke the DELETE request in Safari with "Load failed".)
                 const query = bridge.cloud.from(TABLE).delete().eq('user_id', s.user.id).eq('account', account).in('id', fresh.map(m => m.id));
-                const { data, error } = await query.select('id');
-                if (error) throw new Error('No se pudo confirmar el borrado: ' + error.message + '. La copia de recuperación está guardada.');
+                let { data, error } = await query.select('id');
+                // Un fallo de red ("Load failed") en el DELETE no debe dejar
+                // el borrado muerto: reintentar una vez tras refrescar.
+                if (error && /load failed|failed to fetch|networkerror|network request failed/i.test(error.message || '')) {
+                    notify('La red falló al confirmar el borrado. Reintentando…');
+                    await bridge.refresh();
+                    ({ data, error } = await bridge.cloud.from(TABLE).delete().eq('user_id', s.user.id).eq('account', account).in('id', fresh.map(m => m.id)).select('id'));
+                }
+                if (error) throw new Error('No se pudo confirmar el borrado: ' + error.message + '. La copia de recuperación está guardada en este navegador. Revisa la conexión y reintenta.');
                 await bridge.refresh(); bridge.render();
                 notify(`Se eliminaron ${data.length} movimientos de ${label}. Puedes recuperarlos en Copias de recuperación.`);
             });
         }, id ? 'Borrar este movimiento' : sub ? 'Borrar esta subcuenta' : 'Borrar toda esta cuenta', true);
-        if (expected) { $('safety-confirm').disabled = true; $('delete-name').oninput = e => { $('safety-confirm').disabled = e.target.value !== expected; }; }
+        if (expected) { $('safety-confirm').disabled = true; $('delete-name').oninput = e => { $('safety-confirm').disabled = normName(e.target.value) !== normName(expected); }; }
     }
     window.deleteAccount = () => requestDelete(state().active);
     window.deleteAccountNamed = name => requestDelete(name);
@@ -1040,7 +1075,7 @@ function installSafety(bridge) {
 
     // === UI ===
     window.toggleTheme = () => document.body.classList.toggle('dark');
-    window.sync = () => { persistData(); document.getElementById('btn-export').style.display = active ? 'inline-block' : 'none'; document.getElementById('btn-respaldo').style.display = active ? 'inline-block' : 'none'; renderAccounts(); renderSubAccounts(); updateFocusUI(); if (active) renderLedger(); }
+    window.sync = () => { persistData(); renderAccounts(); renderSubAccounts(); updateFocusUI(); if (active) renderLedger(); }
 
     window.onSubSelectChange = function(val) {
         activeSub = val || null; activeMonth = null; currentPage = 1;
@@ -1125,15 +1160,11 @@ function installSafety(bridge) {
         });
         if (!activeSub) sel.value = '';
         list.innerHTML = '';
-        // Enfocada: en "Gestionar subcuentas" solo se muestra la subcuenta
-        // enfocada; las demás se pliegan hasta tocar "Mostrar todas".
-        const listedSubs = activeSub ? subs.filter(s => s === activeSub) : subs;
-        if (activeSub) {
-            const note = document.createElement('div');
-            note.style.cssText = 'font-size:.8rem;color:#888;padding:4px;margin-bottom:6px;';
-            note.textContent = 'Solo se muestra la subcuenta enfocada. Toca «Mostrar todas» para ver las demás.';
-            list.appendChild(note);
-        }
+        // Gestionar SIEMPRE muestra TODAS las subcuentas, aunque una esté
+        // enfocada: el plegado de la vista enfocada solo afecta a la lista
+        // principal, nunca al borrado. Si aquí solo se viera la enfocada,
+        // las demás no se podrían borrar.
+        const listedSubs = subs;
         listedSubs.forEach(sub => {
             const saldo = sumMoney(movs.filter(m => m.subcuenta === sub));
             const count = movs.filter(m => m.subcuenta === sub).length;
