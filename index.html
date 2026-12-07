@@ -28,7 +28,7 @@
         #user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45vw; }
         .sub-manage-item { flex-wrap: wrap; gap: 6px; }
         .sub-manage-actions { flex-wrap: wrap; }
-        .btn { max-width: 100%; overflow-wrap: anywhere; }
+        .btn { max-width: 100%; overflow-wrap: normal; word-break: normal; hyphens: none; }
         .table-wrap { max-width: 100%; }
         .sub-manage-btn:disabled { opacity: .45; cursor: not-allowed; }
         .container { max-width: 900px; margin: 0 auto; }
@@ -150,6 +150,27 @@
 .sub-manage-btn.danger{color:var(--red);border-color:var(--red);font-weight:700;}
 .account-bar.focused .acct-btn:not(.active){display:none;}
 dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--card);color:var(--text)}dialog::backdrop{background:#0009}.dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}#safety-body{max-height:58vh;overflow:auto}#safety-body input{color:var(--text)}.preview-stats{display:flex;gap:20px;padding:15px}.preview-stats strong{display:block;font-size:1.4rem}.btn.primary{background:var(--green);color:#fff}.btn.danger{background:#a52222;color:white}#sync-status,#operation-status{margin:12px 0;overflow-wrap:anywhere}.source-name{overflow-wrap:anywhere}.check-row{display:block;margin:15px 0}.check-row input{width:auto} .preview-accounts p{margin:10px 0}
+
+/* Botones del formulario: filas horizontales sin partir palabras (2026-12-07).
+   Antes .form-box era una sola fila flex y .btn tenia overflow-wrap:anywhere:
+   "Importar CSV" quedaba como una columna vertical (Imp/ort/ar/CS/V) y
+   "Guardar movimiento" se partia en "movimient/o". */
+.form-box { flex-direction: column; align-items: stretch; }
+.form-box input { flex: none; width: 100%; min-width: 0; }
+.form-box .form-actions { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+.form-box .form-actions .btn, .form-box .form-actions label.btn {
+  flex: 1 1 150px; min-width: 150px; padding: 12px 10px; font-size: .95rem;
+  white-space: normal; word-break: normal; overflow-wrap: normal; hyphens: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  line-height: 1.3; text-align: center;
+}
+/* Gestionar subcuentas: crema/dorado, como los demas botones de color */
+#btn-gestionar-sub { background: #FFF3D6 !important; color: #5C3D00 !important; border: 1px solid #F5C542 !important; }
+/* KPI (INGRESOS/EGRESOS/NETO) cortados a la derecha en el celular: apilarlos en una columna */
+@media (max-width: 600px) {
+  .kpi-grid { grid-template-columns: 1fr; gap: 4px; }
+  .kpi-val { font-size: .95rem; }
+}
 </style>
 </head>
 <body class="dark">
@@ -257,20 +278,26 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
         <input type="text" id="f-nota" placeholder="Concepto">
         <input type="number" id="f-monto" step="0.01" placeholder="Importe (+/-)">
         <input type="hidden" id="edit-id">
+        <div class="form-actions">
         <button class="btn btn-save" onclick="save()" title="Guardar este movimiento en la cuenta y subcuenta seleccionadas">＋ Guardar movimiento</button>
         <label class="btn btn-import" title="Importar movimientos desde un archivo CSV a la cuenta seleccionada">
             📂 Importar CSV <input type="file" id="csv" style="display:none" onchange="importCSV(event)">
         </label>
+        </div>
         <div style="flex-basis:100%; font-weight:700; font-size:.9rem;">📊 Respaldos en Excel — siempre visibles aquí</div>
+        <div class="form-actions">
         <button class="btn btn-export" id="btn-export" onclick="exportToExcel()" title="Exportar los movimientos visibles en CSV">📄 Exportar CSV</button>
         <button class="btn btn-export" id="btn-respaldo" style="background:#16a085;" onclick="exportRespaldo()" title="Descargar respaldo en Excel con formato, saldo acumulado y totales">💾 Respaldo Excel</button>
         <button class="btn btn-export" id="btn-respaldo-global" style="background:#16a085;" onclick="exportRespaldoGlobal()" title="Descargar respaldo global en Excel: todas las categorías, una hoja por categoría y subcuenta">💾 Respaldo global Excel</button>
+        </div>
     </div>
 
     <div class="form-box">
+        <div class="form-actions">
         <button class="btn btn-export" onclick="downloadSafeBackup()" title="Descargar un respaldo completo en JSON de todas las cuentas">💾 Respaldo completo JSON</button>
         <label class="btn btn-import" title="Importar un respaldo guardado (Excel o JSON) para recuperar movimientos">📥 Recuperar respaldo <input type="file" id="import-backup" accept=".json,.xlsx" style="display:none" onchange="importBackupFile(event)"></label>
         <button class="btn" onclick="showRecovery()" title="Ver las copias de recuperación guardadas en este navegador">🗂 Copias de recuperación</button>
+        </div>
     </div>
     <div id="table-section" style="display:none">
         <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
