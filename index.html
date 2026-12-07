@@ -186,6 +186,17 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
 .subs-section .sub-chips{margin-bottom:8px;}
 .subs-section .sub-selector-row{margin-bottom:8px;}
 .subs-section .sub-manage-panel{margin-bottom:4px;}
+.subs-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px;cursor:pointer;list-style:none;border-radius:6px;}
+.subs-toggle::-webkit-details-marker{display:none;}
+.subs-toggle::marker{content:"";}
+.subs-toggle .section-label{flex:1;margin:0;}
+.subs-toggle-action{color:var(--accent);font-size:.85rem;font-weight:700;white-space:nowrap;}
+.subs-toggle-action::after{content:" ▾";}
+.subs-section[open] .subs-toggle-action::after{content:" ▴";}
+.subs-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px;}
+.subs-section[open] .subs-toggle{margin-bottom:10px;}
+.subs-selected-summary{flex-basis:100%;font-size:.85rem;color:var(--text);overflow-wrap:anywhere;padding-bottom:4px;}
+.subs-selected-summary[hidden]{display:none;}
 </style>
 </head>
 <body class="dark">
@@ -250,8 +261,8 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
       <div class="account-bar" id="account-bar"></div>
     </section>
     <hr class="section-divider" aria-hidden="true">
-    <section class="subs-section" aria-label="Subcuentas">
-      <p class="section-label">🗂️ Subcuentas</p>
+    <details class="subs-section" id="sub-disclosure">
+      <summary class="subs-toggle"><span class="section-label">🗂️ Subcuentas</span><span class="subs-toggle-action" id="sub-toggle-label">Mostrar</span><span class="subs-selected-summary" id="sub-selected-summary" hidden></span></summary>
       <div class="focus-banner" id="focus-banner"><span id="focus-banner-text"></span><button class="btn" style="padding:6px 12px;" onclick="exitFocus()" title="Volver a ver todas las cuentas y subcuentas">👁 Mostrar todas</button></div>
     <div class="sub-chips" id="sub-chips" style="display:none" aria-label="Subcuentas"></div>
 
@@ -275,7 +286,7 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
     <div class="sub-manage-panel" id="sub-manage-panel">
         <div id="sub-manage-list"></div>
     </div>
-    </section>
+    </details>
 
     <div style="margin-bottom: 15px; display:flex; gap:10px; flex-wrap:wrap;">
         <button class="btn" style="background:var(--line); color:var(--text);" onclick="addAccount()" title="Crear una cuenta nueva (categoría)">＋ Nueva cuenta</button>
@@ -465,7 +476,8 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
         <div class="help-section">
             <h4>🎯 Vista enfocada</h4>
             <ul>
-                <li>Toca una subcuenta en la fila de botones para enfocarla: queda resaltada en dorado y las demás cuentas y subcuentas se pliegan, solo queda visible la elegida.</li>
+                <li>El bloque <strong>«Subcuentas»</strong> empieza plegado. Toca <strong>«Mostrar»</strong> para ver las subcuentas o <strong>«Ocultar»</strong> para plegarlas.</li>
+                <li>Toca una subcuenta para enfocarla: la lista se pliega y su nombre queda visible en el encabezado. Puedes abrirla de nuevo para usar el selector o gestionar las subcuentas.</li>
                 <li>El saldo y la lista de movimientos muestran solo esa subcuenta.</li>
                 <li>Toca <strong>«👁 Mostrar todas»</strong> para desplegar de nuevo todas las cuentas y subcuentas.</li>
                 <li>Para borrar solo una subcuenta, abre «⚙️ Gestionar subcuentas» y usa «🗑 Borrar subcuenta». «🗑 Eliminar TODA la cuenta» borra la cuenta completa con todas sus subcuentas.</li>
@@ -1136,6 +1148,7 @@ function installSafety(bridge) {
 
     window.onSubSelectChange = function(val) {
         activeSub = val || null; activeMonth = null; currentPage = 1;
+        document.getElementById('sub-disclosure').open = false;
         // Mostrar/ocultar botón de renombrar subcuenta activa
         const btnRename = document.getElementById('btn-rename-sub');
         if (btnRename) btnRename.style.display = activeSub ? 'inline-block' : 'none';
@@ -1157,8 +1170,19 @@ function installSafety(bridge) {
     // vuelve a desplegarlas. El saldo y la lista ya reflejan la subcuenta
     // enfocada porque renderLedger filtra por activeSub.
     window.exitFocus = function() { activeSub = null; activeMonth = null; currentPage = 1; sync(); };
-    window.selectSub = function(sub) { activeSub = sub || null; activeMonth = null; currentPage = 1; sync(); };
+    window.selectSub = function(sub) { activeSub = sub || null; activeMonth = null; currentPage = 1; document.getElementById('sub-disclosure').open = false; sync(); };
+    function updateSubDisclosureSummary() {
+        const disclosure = document.getElementById('sub-disclosure');
+        const movements = active && db[active] ? db[active].movimientos : [];
+        const count = new Set(movements.map(m => m.subcuenta).filter(Boolean)).size;
+        document.getElementById('sub-toggle-label').textContent = `${disclosure.open ? 'Ocultar' : 'Mostrar'} (${count})`;
+        const selected = document.getElementById('sub-selected-summary');
+        selected.hidden = !activeSub;
+        selected.textContent = activeSub ? `Seleccionada: ${activeSub}` : '';
+    }
+    document.getElementById('sub-disclosure').addEventListener('toggle', updateSubDisclosureSummary);
     function updateFocusUI() {
+        updateSubDisclosureSummary();
         const banner = document.getElementById('focus-banner');
         const txtEl = document.getElementById('focus-banner-text');
         if (banner) banner.classList.toggle('visible', !!activeSub);
@@ -1176,12 +1200,15 @@ function installSafety(bridge) {
             const btn = document.createElement('button');
             btn.className = `acct-btn ${active === name ? 'active' : ''}`;
             btn.innerHTML = `${esc(name)} ($${saldo.toFixed(2)}) <span class="rename-btn" title="Renombrar cuenta" onclick="event.stopPropagation(); renameAccount(${jsArg(name)})">✏️</span>`;
-            btn.onclick = () => { active = name; activeSub = null; sync(); };
+            btn.onclick = () => { active = name; activeSub = null; document.getElementById('sub-disclosure').open = false; sync(); };
             bar.appendChild(btn);
         });
     }
 
     function renderSubAccounts() {
+        updateSubDisclosureSummary();
+        const chipsContainer = document.getElementById('sub-chips');
+        if (chipsContainer) { chipsContainer.innerHTML = ''; chipsContainer.style.display = 'none'; }
         const row = document.getElementById('sub-selector-row');
         const sel  = document.getElementById('sub-select');
         const list = document.getElementById('sub-manage-list');
@@ -1686,3 +1713,4 @@ function installSafety(bridge) {
 </script>
 </body>
 </html>
+
