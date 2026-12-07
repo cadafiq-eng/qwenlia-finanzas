@@ -70,8 +70,8 @@
         th { background: rgba(0,0,0,0.05); font-size: 0.75rem; text-transform: uppercase; color: #888; cursor: pointer; }
         .tag-sub { font-size: 0.7rem; background: var(--accent); color: #000; padding: 2px 6px; border-radius: 4px; margin-right: 5px; font-weight: bold; }
 
-        .sub-selector-row { display: flex; gap: 8px; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
-        .sub-select { flex: 1; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font-size: 0.9rem; cursor: pointer; }
+        .sub-selector-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+        .sub-select { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font-size: 0.9rem; cursor: pointer; }
         .sub-select:focus { outline: 2px solid var(--accent); }
         .sub-manage-btn { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); cursor: pointer; font-size: 0.9rem; }
         .sub-manage-panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 12px; }
@@ -214,13 +214,22 @@ dialog{max-width:640px;width:90vw;max-height:85vh;border:1px solid var(--line);b
     <div class="focus-banner" id="focus-banner"><span id="focus-banner-text"></span><button class="btn" style="padding:6px 12px;" onclick="exitFocus()" title="Volver a ver todas las cuentas y subcuentas">👁 Mostrar todas</button></div>
     <div class="sub-chips" id="sub-chips" style="display:none" aria-label="Subcuentas"></div>
 
+    <!-- Gestionar subcuentas: fila propia, SIEMPRE visible con cuenta seleccionada.
+         Antes el botón vivía dentro de #sub-selector-row (display:none), que solo
+         se muestra cuando la cuenta tiene subcuentas con movimientos; en el
+         celular el <select> (flex:1, sin wrap) además empujaba los botones fuera
+         de la pantalla, y al corregir el desborde lateral quedaron recortados e
+         invisibles en vez de alcanzables. Por eso el botón "desaparecía". -->
+    <div id="sub-manage-row" style="display:none; margin-bottom:12px;">
+        <button class="btn" id="btn-gestionar-sub" onclick="toggleSubManage()" title="Ver, renombrar o borrar subcuentas de esta cuenta" style="width:100%; padding:12px; font-size:1rem; font-weight:bold;">⚙️ Gestionar subcuentas</button>
+    </div>
+
     <div class="sub-selector-row" id="sub-selector-row" style="display:none">
         <select class="sub-select" id="sub-select" onchange="onSubSelectChange(this.value)">
             <option value="">— Todas las subcuentas —</option>
         </select>
         <button class="sub-manage-btn" id="btn-rename-sub" onclick="renameActiveSub()" title="Renombrar la subcuenta seleccionada" style="display:none; color:var(--accent); font-weight:bold;">✏️ Renombrar subcuenta</button>
         <button class="sub-manage-btn" onclick="addSubAccount()" title="Crear una subcuenta nueva en esta cuenta" style="color:var(--green); font-weight:bold;">＋ Nueva subcuenta</button>
-        <button class="sub-manage-btn" onclick="toggleSubManage()" title="Ver, renombrar o borrar subcuentas de esta cuenta">⚙️ Gestionar subcuentas</button>
     </div>
     <div class="sub-manage-panel" id="sub-manage-panel">
         <div id="sub-manage-list"></div>
@@ -1093,7 +1102,7 @@ function installSafety(bridge) {
         await renameSubaccount(activeSub);
     }
 
-    window.toggleSubManage = function() { document.getElementById('sub-manage-panel').classList.toggle('open'); }
+    window.toggleSubManage = function() { renderSubAccounts(); document.getElementById('sub-manage-panel').classList.toggle('open'); }
 
     // Vista enfocada: al elegir una subcuenta queda resaltada y las demás se
     // pliegan (solo se ocultan de la vista, nunca se borran). "Mostrar todas"
@@ -1128,11 +1137,23 @@ function installSafety(bridge) {
         const row = document.getElementById('sub-selector-row');
         const sel  = document.getElementById('sub-select');
         const list = document.getElementById('sub-manage-list');
-        if (!active || !db[active]) { row.style.display = 'none'; return; }
+        // La fila de Gestionar es independiente de la fila del selector: se
+        // muestra siempre que haya una cuenta seleccionada, tenga o no
+        // subcuentas con movimientos, esté o no en vista enfocada.
+        const manageRow = document.getElementById('sub-manage-row');
+        if (manageRow) manageRow.style.display = (active && db[active]) ? 'block' : 'none';
+        if (!active || !db[active]) { row.style.display = 'none'; if (list) list.innerHTML = ''; return; }
         const movs = db[active].movimientos;
         const subs = [...new Set(movs.map(m => m.subcuenta).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
-        if (subs.length === 0) { row.style.display = 'none'; return; }
+        // La lista de Gestionar se llena siempre, incluso sin subcuentas, para
+        // que el panel nunca se abra vacío ni parezca muerto.
+        list.innerHTML = '';
+        if (subs.length === 0) {
+            row.style.display = 'none';
+            list.innerHTML = '<p class="muted">Esta cuenta aún no tiene subcuentas. Usa «＋ Nueva subcuenta» para crear una.</p>';
+            return;
+        }
         row.style.display = 'flex';
         // Fila de botones (chips) por subcuenta: tocar uno enfoca esa subcuenta.
         const chips = document.getElementById('sub-chips');
@@ -1159,7 +1180,6 @@ function installSafety(bridge) {
             sel.appendChild(opt);
         });
         if (!activeSub) sel.value = '';
-        list.innerHTML = '';
         // Gestionar SIEMPRE muestra TODAS las subcuentas, aunque una esté
         // enfocada: el plegado de la vista enfocada solo afecta a la lista
         // principal, nunca al borrado. Si aquí solo se viera la enfocada,
